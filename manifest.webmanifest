@@ -1,0 +1,10 @@
+{
+  "name": "ASCILITE 2026 Programme",
+  "short_name": "ASCILITE 26",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#13233a",
+  "theme_color": "#13233a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

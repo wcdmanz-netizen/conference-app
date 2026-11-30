@@ -1,0 +1,54 @@
+name: Refresh programme & deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 min (GitHub may delay scheduled runs)
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Scrape programme
+        id: scrape
+        continue-on-error: true
+        run: node scripts/scrape.mjs
+      - name: Commit data if changed
+        run: |
+          if [ -n "$(git status --porcelain data/)" ]; then
+            git config user.name "programme-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/programme.json
+            git commit -m "Update programme data"
+            git push
+          fi
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r index.html app.js style.css sw.js manifest.webmanifest icon.svg data _site/
+          sed -i "s/__BUILD__/${GITHUB_SHA::7}-$(date +%s)/" _site/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}

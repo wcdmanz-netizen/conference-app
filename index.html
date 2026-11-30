@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ASCILITE 2026 Programme</title>
+  <meta name="description" content="A faster, friendlier programme viewer for ASCILITE 2026, Brisbane.">
+  <meta name="theme-color" content="#13233a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div>
+        <h1>ASCILITE <span>2026</span></h1>
+        <p class="where">Brisbane · times in AEST</p>
+      </div>
+      <button class="icon-btn" id="searchBtn" aria-label="Search the programme">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="days" id="days" role="tablist" aria-label="Programme days"></nav>
+    <div class="filters" id="filters"></div>
+  </header>
+
+  <div id="searchBar" class="searchbar" hidden>
+    <input id="q" type="search" placeholder="Titles, people, institutions, abstracts…" autocomplete="off" enterkeyhint="search">
+    <button class="text-btn" id="searchClose">Cancel</button>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <p class="loading">Loading programme…</p>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+
+  <div class="sheet-backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden></section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "ascilite-2026",
+  "version": "1.0.0",
+  "description": "Unofficial ASCILITE 2026 programme app",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "scrape": "node scripts/scrape.mjs",
+    "serve": "npx http-server -p 8080 -c-1"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  },
+  "private": true,
+  "type": "module"
+}
