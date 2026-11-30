@@ -18,7 +18,7 @@
     camStream: null, wantCam: true, map: null, mapMarkers: {}, meMarker: null,
     costFilter: 'all', manualHeading: 0, nearToasted: new Set(), hasOrientation: false
   };
-  function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { who: 'David', s: {}, demo: false }; } catch { return { who: 'David', s: {}, demo: false }; } }
+  function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { who: '', s: {}, demo: false }; } catch { return { who: '', s: {}, demo: false }; } }
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} }
   const rec = (id) => (save.s[id] ||= {});
   const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0);
@@ -45,21 +45,57 @@
   const distTo = (p) => (here() ? dist(here(), p) : null);
 
   // ---------- welcome ----------
-  $('#who').value = save.who || 'David';
+  // ---------- invites + crew (no server: links carry the data) ----------
+  save.crew ||= {};
+  const qs = new URLSearchParams(location.search);
+  const clean = (n) => String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 24);
+  const b64e = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = (s) => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+  const inviter = clean(qs.get('from'));
+  let incoming = null;
+  if (qs.get('p')) {
+    try {
+      const d = b64d(qs.get('p')); const n = clean(d.n);
+      if (n) {
+        incoming = { n, s: (d.s || []).filter((id) => byId[id]), pts: +d.pts || 0, t: +d.t || Date.now() };
+        if (n.toLowerCase() !== String(save.who || '').toLowerCase()) {
+          const old = save.crew[n.toLowerCase()];
+          if (!old || old.t <= incoming.t) save.crew[n.toLowerCase()] = incoming;
+          persist();
+        }
+      }
+    } catch {}
+  }
+  if (qs.has('p') || qs.has('from')) history.replaceState(null, '', location.pathname);
+  if (inviter && !localStorage.getItem(STORE + ':seen')) {
+    $('#invite').hidden = false; $('#invite').innerHTML = `👋 <b>${inviter}</b> invited you to explore Brisbane with the crew.`;
+    if (!save.crew[inviter.toLowerCase()]) { save.crew[inviter.toLowerCase()] = { n: inviter, s: [], pts: 0, t: 0 }; }
+  }
+  $('#who').value = save.who || '';
   $('#start').addEventListener('click', () => begin(true));
   $('#skipAR').addEventListener('click', () => begin(false));
-  if (localStorage.getItem(STORE)) {
+  if (localStorage.getItem(STORE + ':seen') && save.who) {
     $('#start').textContent = `Keep exploring, ${save.who}`;
   }
+  if (incoming && localStorage.getItem(STORE + ':seen')) {
+    $('#invite').hidden = false; $('#invite').innerHTML = `🏆 <b>${incoming.n}</b>'s score is on your crew board now.`;
+    st.openPassport = true;
+  }
 
-  async function begin(withAR) {
-    save.who = $('#who').value; persist();
+  async function begin(withAR, quiet) {
+    if (!quiet) {
+      const n = clean($('#who').value);
+      if (!n) { $('#who').focus(); $('#who').placeholder = 'Pop your name in first'; return; }
+      save.who = n;
+    }
+    localStorage.setItem(STORE + ':seen', '1');
+    persist();
     $('#welcome').hidden = true; $('#tabs').hidden = false;
     st.wantCam = withAR;
     await askOrientation();
     startGeo();
     renderList(); renderPassport();
-    show(withAR ? 'ar' : 'map');
+    show(st.openPassport ? 'passport' : withAR ? 'ar' : 'map');
     requestAnimationFrame(loop);
   }
 
@@ -351,18 +387,32 @@
     $('#stamps').innerHTML = P.map((p) => { const r = rec(p.id); return `<button class="stamp${r.stamp ? ' got' : ''}" data-id="${p.id}"><div><span class="em">${p.emoji}</span><br>${p.short}<span class="pts">${r.stamp ? new Date(r.stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''}${r.quiz ? ' 🧠' : ''}${r.look ? ' 👀' : ''}</span></div></button>`; }).join('');
     $$('#stamps .stamp').forEach((b) => b.addEventListener('click', () => openPlace(b.dataset.id)));
     $('#demo').checked = !!save.demo;
+    const me = { n: save.who, s: P.filter((p) => rec(p.id).stamp).map((p) => p.id), pts: points(), me: true };
+    const all = [me, ...Object.values(save.crew)].sort((a, b) => b.pts - a.pts || b.s.length - a.s.length);
+    $('#crew').innerHTML = all.map((m, i) => `<div class="mate${m.me ? ' me' : ''}"><span class="rank">${i + 1}</span><span><span class="nm">${m.n}${m.me ? ' (you)' : ''}</span><br><span class="em">${m.s.length ? m.s.map((id) => byId[id].emoji).join(' ') : (m.me || m.t) ? 'No stamps yet' : 'Joined — waiting for their score'}</span></span><span class="pts">${m.pts} pts</span></div>`).join('')
+      + (all.length === 1 ? '<p class="fine">Just you so far. Invite the others!</p>' : '');
   }
-  $('#demo').addEventListener('change', (e) => { save.demo = e.target.checked; persist(); toast(save.demo ? 'Demo: you\'re standing at Rydges South Bank' : 'Using your real location'); onMove(); });
+  $('#rename').addEventListener('click', () => {
+    const n = clean(prompt('Your name for the crew board:', save.who));
+    if (n) { save.who = n; persist(); renderPassport(); }
+  });
+  $('#demo').addEventListener('change', (e) => { save.demo = e.target.checked; persist(); toast(save.demo ? 'Demo: you\'re standing at Capitol Apartments' : 'Using your real location'); onMove(); });
   $('#reset').addEventListener('click', () => { if (confirm('Clear all your stamps on this phone?')) { save.s = {}; persist(); renderPassport(); refreshMapIcons(); } });
   $('#shareProgress').addEventListener('click', async () => {
-    const got = P.filter((p) => rec(p.id).stamp).map((p) => `${p.emoji} ${p.short}`);
-    const text = `${save.who}'s Brisbane Lens: ${got.length}/${P.length} stamps, ${points()} points.${got.length ? `\n${got.join('  ')}` : ''}\nBeat that → ${appUrl()}`;
-    try { if (navigator.share) await navigator.share({ title: 'Brisbane Lens', text }); else { await navigator.clipboard.writeText(text); toast('Copied — paste it to the crew'); } } catch {}
+    const ids = P.filter((p) => rec(p.id).stamp).map((p) => p.id);
+    const url = `${appUrl()}?p=${b64e({ n: save.who, s: ids, pts: points(), t: Date.now() })}`;
+    const text = `${save.who}: ${ids.length}/${P.length} Brisbane stamps, ${points()} pts ${ids.map((id) => byId[id].emoji).join('')}\nTap to update the crew board:`;
+    try { if (navigator.share) await navigator.share({ title: 'Brisbane Lens score', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Copied — paste it in the group chat'); } } catch {}
   });
   $('#shareApp').addEventListener('click', () => {
     let svg = '';
-    try { const q = qrcode(0, 'M'); q.addData(appUrl()); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
-    openSheet(`<div class="share-app"><h2>Share Brisbane Lens</h2><p>Have Simon or Alice scan this with their camera.</p>${svg}<p style="word-break:break-all"><a href="${appUrl()}">${appUrl()}</a></p></div>`);
+    const inv = `${appUrl()}?from=${encodeURIComponent(save.who)}`;
+    try { const q = qrcode(0, 'M'); q.addData(inv); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
+    openSheet(`<div class="share-app"><h2>Invite someone</h2><p>Have them scan this with their phone camera. They'll pick a name and join the crew board.</p>${svg}
+      <div class="actions"><button class="btn go" id="sendInvite">Send invite link</button></div></div>`);
+    $('#sendInvite').addEventListener('click', async () => {
+      try { if (navigator.share) await navigator.share({ title: 'Brisbane Lens', text: `${save.who} invited you to Brisbane Lens. Point your phone at the city, find free stuff, collect stamps:`, url: inv }); else { await navigator.clipboard.writeText(inv); toast('Invite link copied'); } } catch {}
+    });
   });
   function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 

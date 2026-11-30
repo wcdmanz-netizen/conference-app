@@ -21,13 +21,13 @@
       <div class="logo" aria-hidden="true">◎</div>
       <h1>Brisbane <span>Lens</span></h1>
       <p class="lede">Point your phone at the city. Find free and cheap things nearby, learn what you're looking at, and collect stamps along the way.</p>
-      <label class="who">Who's exploring?
-        <select id="who">
-          <option>David</option><option>Alice</option><option>Simon</option><option>Someone else</option>
-        </select>
+      <p class="invite" id="invite" hidden></p>
+      <label class="who">What's your name?
+        <input id="who" list="crewNames" placeholder="Type your name" autocomplete="given-name" maxlength="24">
+        <datalist id="crewNames"><option>David</option><option>Alice</option><option>Simon</option></datalist>
       </label>
       <button id="start" class="btn primary big">Start exploring</button>
-      <p class="fine">Needs camera, location and motion access. Nothing leaves your phone: stamps are saved on this device only.</p>
+      <p class="fine">Needs camera, location and motion access. Your stamps stay on your phone until you choose to send your score to the crew.</p>
       <button id="skipAR" class="btn ghost">No camera — just show the map</button>
     </div>
   </section>
@@ -71,13 +71,18 @@
   <!-- Passport -->
   <section id="passport" class="view scroll" hidden>
     <header class="sec-head"><h2 id="ppTitle">Passport</h2><p id="ppScore" class="score"></p></header>
+    <h3 class="sub">Crew leaderboard</h3>
+    <div id="crew" class="crew"></div>
+    <p class="fine">Anyone can join: show them the QR code or send the invite link. To update the board, everyone taps <b>Send my score</b> in the group chat, and everyone else opens the link.</p>
+    <h3 class="sub">My stamps</h3>
     <div id="stamps" class="stamps"></div>
     <div class="pp-actions">
-      <button class="btn" id="shareProgress">Share my progress</button>
-      <button class="btn" id="shareApp">Share app (QR)</button>
+      <button class="btn" id="shareApp">Invite someone (QR)</button>
+      <button class="btn" id="shareProgress">Send my score</button>
+      <button class="btn" id="rename">Change name</button>
     </div>
     <p class="fine">Stamps unlock when you're within about 150 m of a place. The quiz and the challenge can be done from anywhere.</p>
-    <p class="fine"><label><input type="checkbox" id="demo"> Demo mode (pretend I'm at the conference hotel)</label></p>
+    <p class="fine"><label><input type="checkbox" id="demo"> Demo mode (pretend I'm at Capitol Apartments)</label></p>
     <p class="fine"><button class="linkish" id="reset">Reset my stamps</button></p>
   </section>
 

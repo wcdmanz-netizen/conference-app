@@ -2,7 +2,7 @@
 // cost: 0 = free, 1 = under ~$5 (e.g. 50c ferry), 2 = paid / ticketed.
 // Facts checked late Nov 2026; opening details can change, so tap "More" before you go.
 window.BRIS = {
-  home: { name: 'Rydges South Bank (ASCILITE)', lat: -27.4797, lng: 153.0172 },
+  home: { name: 'The Capitol Apartments, 35 Peel St', lat: -27.4767, lng: 153.0163 },
 
   country: {
     title: 'Whose Country is this?',
@@ -93,9 +93,9 @@ window.BRIS = {
     {
       id: 'fish-lane', name: 'Fish Lane street art', short: 'Fish Lane', emoji: '🐟',
       lat: -27.4777, lng: 153.0156, cost: 0, area: 'South Brisbane', mins: 25,
-      tag: 'Murals + good food, next to Rydges',
-      blurb: `A laneway of large murals, small bars and restaurants right behind the conference hotel. Good for an evening wander or dinner with the crew.`,
-      tips: ['Free to wander', 'Dinner spot', '2 min from Rydges'],
+      tag: 'Murals + good food, round the corner from home',
+      blurb: `A laneway of large murals, small bars and restaurants a couple of minutes from Capitol Apartments. Good for an evening wander or dinner with the crew.`,
+      tips: ['Free to wander', 'Dinner spot', '2 min from the apartments'],
       lookFor: 'Find a fish in the art. Then find the mural you\'d most want in your own office.',
       quiz: { q: 'Fish Lane is best known for…', a: ['A fish market', 'Street art murals', 'A ferry terminal'], c: 1 },
       link: 'https://www.google.com/maps/search/Fish+Lane+South+Brisbane'
@@ -181,6 +181,16 @@ window.BRIS = {
       link: 'https://www.howardsmithwharves.com/'
     },
     {
+      id: 'stanley', name: 'Stanley — the crab place by Felons', short: 'Stanley (crab)', emoji: '🦀',
+      lat: -27.4627, lng: 153.0350, cost: 2, area: 'Howard Smith Wharves', mins: 120,
+      tag: 'Crab night, next door to Felons',
+      blurb: `A two-level waterfront <b>Cantonese</b> restaurant at Howard Smith Wharves, under the Story Bridge and a few doors from <b>Felons Brewing Co</b>. Seafood dominates the menu, and Cantonese-style <b>mud crab</b> is a signature (along with yum cha at lunch and Peking duck). It's the one proper splurge in this app, so book a riverside table and grab a pint at Felons first.`,
+      tips: ['Book ahead', 'Treat night', 'Beer at Felons first'],
+      lookFor: 'Find a table where you can see the Story Bridge lit up while you eat. Bonus: whoever cracks the most crab claws wins.',
+      quiz: { q: 'What style of cooking is Stanley known for?', a: ['Cantonese', 'Greek', 'Japanese'], c: 0 },
+      link: 'https://www.google.com/maps/search/Stanley+Restaurant+Howard+Smith+Wharves'
+    },
+    {
       id: 'roma-st', name: 'Roma Street Parkland', short: 'Roma St Park', emoji: '🌴',
       lat: -27.4628, lng: 153.0187, cost: 0, area: 'CBD', mins: 45,
       tag: 'Subtropical garden in the city',
@@ -216,6 +226,6 @@ window.BRIS = {
     { name: 'Gallery morning', desc: 'Culture loop, all on Kurilpa. Start with GOMA\'s free floors (or the Henson show), then wander south.', stops: ['goma', 'slq', 'qag', 'qm', 'pagoda'] },
     { name: 'River & sunset', desc: 'Afternoon into evening. Cross the river, catch the sunset from the cliffs, and finish with dinner in Fish Lane.', stops: ['arbour', 'botanic', 'parliament', 'kp-cliffs', 'fish-lane'] },
     { name: 'City heritage', desc: 'Book a Clock Tower slot first, then walk the CBD and come home over the light-show bridge.', stops: ['neville-bonner', 'city-hall', 'anzac-sq', 'roma-st', 'kurilpa-bridge'] },
-    { name: '50c adventure', desc: 'Make the most of the 50c fares: CityCat downriver, then wharves, bridge and Powerhouse.', stops: ['citycat', 'story-bridge', 'new-farm'] }
+    { name: '50c adventure + crab', desc: 'CityCat downriver to New Farm for 50c, then back along the river to the wharves for a Felons beer and crab at Stanley.', stops: ['citycat', 'new-farm', 'story-bridge', 'stanley'] }
   ]
 };
