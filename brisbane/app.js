@@ -435,6 +435,7 @@
       <p class="fine"><button class="linkish" id="mQuit">Stop this quest</button></p>`);
     $('#mGuide')?.addEventListener('click', () => { closeSheet(); startGuide(target.id); });
     $('#mDone').addEventListener('click', () => completeStep(id));
+    if (!tipSeen('here')) setTimeout(() => coach([TIPS.here], 'here'), 450);
     $('#mQuit').addEventListener('click', () => { s.active = false; persist(); closeSheet(); renderMissions(); toast('Quest paused. Pick it up from Places'); });
   }
   function completeStep(id) {
@@ -478,13 +479,64 @@
     }
   }
 
+  // ---------- coach tips (shown once each) ----------
+  const TIPS = {
+    lens: { k: 'Tip 1 of 3', target: null, phone: true, h: 'Hold it up and turn slowly',
+      p: 'Hold your phone upright, like taking a photo, and turn on the spot. The labels sit over the real places in the direction they are. Tap one to learn about it.' },
+    quest: { k: 'Tip 2 of 3', target: '#missionBar', h: 'This bar is your quest',
+      p: 'Tap it to see the current step. Inside, <b>🧭 Guide me</b> turns on a big arrow that walks you there. The camera is optional.' },
+    here: { k: 'Tip 3 of 3', target: '#mDone', h: 'GPS being slow? Tap this',
+      p: '<b>We\'re here ✓</b> ticks a stop off straight away, so nobody stands around waiting for the dot to catch up.' }
+  };
+  const tipSeen = (k) => !!localStorage.getItem(`${STORE}:tip:${k}`);
+  const markTip = (k) => localStorage.setItem(`${STORE}:tip:${k}`, '1');
+  function maybeLensTips() {
+    if (!$('#welcome').hidden || st.guide || $('.coach')) return;
+    const list = [];
+    if (!tipSeen('lens')) list.push(['lens', TIPS.lens]);
+    if (!tipSeen('quest') && !$('#missionBar').hidden) list.push(['quest', TIPS.quest]);
+    if (list.length) setTimeout(() => runCoach(list), 900);
+  }
+  function coach(tips, key) { runCoach(tips.map((t) => [key, t])); }
+  function runCoach(list) {
+    if (!list.length || $('.coach')) return;
+    let i = 0;
+    const wrap = document.createElement('div'); wrap.className = 'coach';
+    wrap.innerHTML = '<div class="spot"></div><div class="tip" role="dialog" aria-live="polite"></div>';
+    document.body.appendChild(wrap);
+    const spot = $('.spot', wrap), tip = $('.tip', wrap);
+    const step = () => {
+      const [key, t] = list[i]; markTip(key);
+      const el = t.target && $(t.target);
+      const r = el && !el.hidden && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+      if (r && r.width) {
+        Object.assign(spot.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
+        spot.classList.remove('none');
+      } else { spot.removeAttribute('style'); spot.classList.add('none'); }
+      const last = i === list.length - 1;
+      tip.innerHTML = `${t.phone ? '<div class="phone" aria-hidden="true">📱</div>' : ''}<div class="k">${t.k}</div><h3>${t.h}</h3><p>${t.p}</p>
+        <div class="row">${last ? '<span></span>' : '<button class="skip">Skip tips</button>'}<button class="btn primary">${last ? 'Got it' : 'Next'}</button></div>`;
+      // place the bubble away from the highlighted element
+      const below = r && r.top < innerHeight / 2;
+      tip.style.top = r ? (below ? `${Math.min(r.bottom + 22, innerHeight - 260)}px` : 'auto') : '22%';
+      tip.style.bottom = r && !below ? `${innerHeight - r.top + 22}px` : 'auto';
+      $('.btn', tip).addEventListener('click', () => { if (last) wrap.remove(); else { i++; step(); } });
+      $('.skip', tip)?.addEventListener('click', () => { Object.keys(TIPS).forEach(markTip); wrap.remove(); });
+    };
+    step();
+  }
+  $('#tipsAgain').addEventListener('click', () => {
+    Object.keys(TIPS).forEach((k) => localStorage.removeItem(`${STORE}:tip:${k}`));
+    show('ar'); toast('Tips will show again as you go');
+  });
+
   // ---------- views ----------
   $$('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
   function show(v) {
     st.view = v;
     $$('.view').forEach((x) => { x.hidden = x.id !== v; });
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-    if (v === 'ar') startCam(); else stopCam();
+    if (v === 'ar') { startCam(); maybeLensTips(); } else stopCam();
     if (v === 'map') { initMap(); drawRouteOnMap(); }
     if (v === 'list') { renderList(); renderMissions(); }
     if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); }

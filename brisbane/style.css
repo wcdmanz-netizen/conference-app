@@ -143,6 +143,19 @@ a { color: var(--jac); }
 .box.challenge { border-left: 4px solid var(--poin); }
 .walkbar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 8px 0; } .walkbar span { display: block; height: 100%; background: var(--leaf); }
 
+/* Coach tips */
+.coach { position: fixed; inset: 0; z-index: 90; }
+.coach .spot { position: fixed; border-radius: 18px; box-shadow: 0 0 0 9999px #0d0920cc; transition: all .25s ease; pointer-events: none; outline: 3px solid var(--gold); outline-offset: 4px; }
+.coach .spot.none { left: 50%; top: 40%; width: 0; height: 0; outline: 0; }
+.coach .tip { position: fixed; left: 16px; right: 16px; max-width: 420px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 20px; padding: 18px 18px 14px; box-shadow: 0 16px 40px #000a; animation: up .25s ease-out; }
+.coach .tip .k { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--jac); }
+.coach .tip h3 { margin: 4px 0 6px; font-size: 21px; line-height: 1.2; }
+.coach .tip p { margin: 0 0 14px; color: var(--ink-2); }
+.coach .tip .row { display: flex; justify-content: space-between; align-items: center; }
+.coach .tip .skip { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 0; }
+.coach .phone { font-size: 54px; text-align: center; animation: sweep 2.4s ease-in-out infinite; margin-bottom: 4px; }
+@keyframes sweep { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+
 /* Map */
 #map, #leaflet { background: #ddd; }
 #leaflet { position: absolute; inset: 0; }
