@@ -8,7 +8,7 @@
           ".read": true,
           "$device": {
             ".write": true,
-            ".validate": "newData.hasChildren(['n', 'pts', 't']) && newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('pts').isNumber() && newData.child('pts').val() >= 0 && newData.child('pts').val() <= 1000 && newData.child('t').isNumber() && (!newData.child('s').exists() || newData.child('s').isString() && newData.child('s').val().length <= 600)"
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('pts').isNumber() && newData.child('pts').val() >= 0 && newData.child('pts').val() <= 1000 && newData.child('t').isNumber() && (!newData.child('s').exists() || (newData.child('s').isString() && newData.child('s').val().length <= 600))"
           }
         }
       }
