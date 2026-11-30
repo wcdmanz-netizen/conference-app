@@ -1,6 +1,6 @@
 // Brisbane Lens offline cache: network-first so updates land, cache as fallback.
 const CACHE = 'bris-lens-__BUILD__';
-const SHELL = ['./', 'index.html', 'app.js', 'places.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icon.svg',
+const SHELL = ['./', 'index.html', 'app.js', 'places.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', '../vendor/qrcode.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

@@ -19,6 +19,22 @@ a { color: var(--jac); }
 .welcome h1 { font-size: 40px; margin: 8px 0 4px; letter-spacing: -.02em; }
 .welcome h1 span { color: var(--gold); }
 .lede { color: #ddd6f3; margin: 0 0 22px; }
+.install { background: var(--gold); color: var(--ink); border-radius: 22px; padding: 20px 18px 14px; margin: 14px 0 18px; text-align: left; box-shadow: 0 0 0 4px #f2b13455, 0 14px 40px #0008; animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 10px #f2b13422, 0 14px 40px #0008; } }
+.install h3 { margin: 0 0 6px; font-size: 24px; line-height: 1.15; color: var(--ink); }
+.install p { margin: 0 0 12px; color: var(--ink-2); font-size: 16px; }
+.install ol { margin: 0 0 12px; padding-left: 24px; color: var(--ink); font-size: 17px; font-weight: 600; }
+.install .btn.primary { background: var(--ink); color: #fff; }
+.install .btn.ghost { color: var(--ink-2); }
+#welcome.installing .lede { font-size: 14px; }
+.install li { margin: 6px 0; }
+.install .ios-share { display: inline-block; border: 1.5px solid currentColor; border-radius: 5px; padding: 0 5px; font-size: 13px; }
+.install .btn.ghost { padding: 6px 0; }
+.sheet .install { background: var(--jac-soft); border-color: var(--line); }
+.sheet .install h3, .sheet .install ol { color: var(--ink); } .sheet .install p { color: var(--ink-2); }
+.point-down { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 6px); transform: translateX(-50%); z-index: 70; font-size: 44px; color: var(--gold); animation: bob 1s ease-in-out infinite; pointer-events: none; text-shadow: 0 2px 10px #000a; }
+.point-up { bottom: auto; top: calc(env(safe-area-inset-top) + 4px); left: auto; right: 14px; transform: none; }
+@keyframes bob { 50% { translate: 0 10px; } }
 .who { display: block; margin: 0 0 18px; color: #ddd6f3; font-size: 14px; }
 .who select { display: block; width: 100%; margin-top: 6px; padding: 12px; border-radius: 12px; border: 0; font: inherit; font-size: 17px; }
 .invite { background: #f2b13422; border: 1px solid #f2b13466; color: #fff; border-radius: 12px; padding: 10px 12px; margin: 0 0 16px; }

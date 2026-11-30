@@ -68,10 +68,17 @@
       }
     } catch {}
   }
-  if (qs.has('p') || qs.has('from')) history.replaceState(null, '', location.pathname);
   const crewParam = String(qs.get('crew') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
   if (crewParam && crewParam !== save.crew_id) { save.crew_id = crewParam; save.live = {}; }
-  if (qs.has('crew')) history.replaceState(null, '', location.pathname);
+  // keep the crew in the address so "Add to Home Screen" saves an app that opens on the right crew
+  {
+    const keep = new URLSearchParams();
+    if (save.crew_id) keep.set('crew', save.crew_id);
+    if (inviterRaw()) keep.set('from', inviterRaw());
+    const q = keep.toString();
+    if (location.search !== (q ? `?${q}` : '')) history.replaceState(null, '', location.pathname + (q ? `?${q}` : ''));
+  }
+  function inviterRaw() { return clean(qs.get('from')); }
   if (inviter && !localStorage.getItem(STORE + ':seen')) {
     $('#invite').hidden = false; $('#invite').innerHTML = `👋 <b>${inviter}</b> invited you to explore Brisbane with the crew.`;
     if (!save.crew[inviter.toLowerCase()]) { save.crew[inviter.toLowerCase()] = { n: inviter, s: [], pts: 0, t: 0 }; }
@@ -95,6 +102,7 @@
     }
     localStorage.setItem(STORE + ':seen', '1');
     persist();
+    pointer(false);
     $('#welcome').hidden = true; $('#tabs').hidden = false;
     st.wantCam = withAR;
     await askOrientation();
@@ -566,6 +574,67 @@
     setInterval(() => { if (!document.hidden && st.view === 'passport') pull(); }, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   })();
+
+  // ---------- add to home screen ----------
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const inAppBrowser = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|LinkedInApp|Snapchat|; wv\)/i.test(ua);
+  const iosOtherBrowser = isIOS && /CriOS|FxiOS|EdgiOS/i.test(ua);
+  // iPhone: without a manifest, Add to Home Screen saves the exact page address (so the crew link survives)
+  if (isIOS) document.querySelector('link[rel=manifest]')?.remove();
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; renderInstall(); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; localStorage.setItem(STORE + ':installed', '1'); renderInstall(); });
+
+  function installHTML() {
+    if (localStorage.getItem(STORE + ':installed') && !isIOS) return `<h3>✅ Installed</h3><p>Brisbane Lens is on your home screen. Open it from there next time — or carry on here, it's the same app.</p>`;
+    if (inAppBrowser) return `<h3>📲 Open in your browser first</h3><p>This link opened inside another app, which can't save apps. Tap <b>···</b> or the menu and choose <b>Open in ${isIOS ? 'Safari' : 'Chrome'}</b>, then you can add it to your home screen.</p>`;
+    if (isIOS) return `<h3>📲 Add it to your home screen</h3><p>Two taps and it lives on your phone like a normal app — no browser tab to keep open.</p>
+      <ol><li>Tap <span class="ios-share">⬆︎</span> <b>Share</b> ${iosOtherBrowser ? 'in the address bar (top right)' : 'at the bottom of Safari (on newer iPhones it\'s under <b>···</b>)'}</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b></li>
+      <li>Open <b>Bris Lens</b> from your home screen and join there</li></ol>
+      <p><small>Join from the home-screen app: on iPhone it keeps its own stamps, separate from Safari.</small></p>`;
+    if (deferredPrompt) return `<h3>📲 Install the app</h3><p>One tap puts Brisbane Lens on your home screen, no browser tab to keep open.</p><button class="btn primary big" data-install>Install Brisbane Lens</button>`;
+    if (isAndroid) return `<h3>📲 Add it to your home screen</h3><p>In your browser menu <b>⋮</b>, tap <b>Add to Home screen</b> or <b>Install app</b>.</p>`;
+    return '';
+  }
+  function wireInstall(root) {
+    const b = root.querySelector('[data-install]');
+    if (b) b.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice.catch(() => ({}));
+      deferredPrompt = null;
+      if (outcome === 'accepted') { localStorage.setItem(STORE + ':installed', '1'); toast('Installed: look for Bris Lens on your home screen'); }
+      renderInstall();
+    });
+  }
+  function renderInstall() {
+    const box = $('#install');
+    const show = !standalone() && !localStorage.getItem(STORE + ':skipInstall') && (isIOS || isAndroid || deferredPrompt);
+    $('#addHome').hidden = standalone() || !(isIOS || isAndroid || deferredPrompt);
+    if (!show) { box.hidden = true; $('#joinBox').hidden = false; $('#welcome').classList.remove('installing'); pointer(false); return; }
+    box.innerHTML = installHTML() + `<button class="btn ghost" id="instSkip">${isIOS && !inAppBrowser ? 'Skip — just use it in the browser' : 'Not now'}</button>`;
+    box.hidden = false;
+    // on iPhone, installing first matters (separate storage), so hold the join form until they skip
+    $('#joinBox').hidden = isIOS && !inAppBrowser && !localStorage.getItem(STORE + ':seen');
+    $('#welcome').classList.add('installing');
+    pointer(isIOS && !inAppBrowser && !$('#welcome').hidden);
+    wireInstall(box);
+    $('#instSkip').addEventListener('click', () => { localStorage.setItem(STORE + ':skipInstall', '1'); renderInstall(); });
+  }
+  function pointer(on) {
+    let el = $('#pointDown');
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'pointDown'; el.className = 'point-down' + (iosOtherBrowser ? ' point-up' : ''); el.textContent = iosOtherBrowser ? '⬆︎' : '⬇︎'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  }
+  $('#addHome').addEventListener('click', () => {
+    const html = installHTML() || '<h3>Add to home screen</h3><p>Use your browser menu and choose Add to Home screen.</p>';
+    openSheet(`<div class="install">${html}</div>`); wireInstall($('#sheet'));
+  });
+  renderInstall();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 

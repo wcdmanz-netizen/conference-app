@@ -8,8 +8,10 @@
   <meta name="theme-color" content="#1d1537">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bris Lens">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
@@ -20,7 +22,9 @@
     <div class="welcome-inner">
       <div class="logo" aria-hidden="true">◎</div>
       <h1>Brisbane <span>Lens</span></h1>
+      <div class="install" id="install" hidden></div>
       <p class="lede">Point your phone at the city. Find free and cheap things nearby, learn what you're looking at, and collect stamps along the way.</p>
+      <div id="joinBox">
       <p class="invite" id="invite" hidden></p>
       <label class="who">What's your name?
         <input id="who" list="crewNames" placeholder="Type your name" autocomplete="given-name" maxlength="24">
@@ -29,6 +33,7 @@
       <button id="start" class="btn primary big">Start exploring</button>
       <p class="fine">Needs camera, location and motion access. Your stamps stay on your phone until you choose to send your score to the crew.</p>
       <button id="skipAR" class="btn ghost">No camera — just show the map</button>
+      </div>
     </div>
   </section>
 
@@ -93,6 +98,7 @@
       <button class="btn" id="shareApp">Invite someone (QR)</button>
       <button class="btn" id="shareProgress">Send my score</button>
       <button class="btn" id="rename">Change name</button>
+      <button class="btn" id="addHome" hidden>📲 Add to home screen</button>
     </div>
     <p class="fine">Stamps unlock when you're within about 150 m of a place. The quiz and the challenge can be done from anywhere.</p>
     <p class="fine"><label><input type="checkbox" id="demo"> Demo mode (pretend I'm at Capitol Apartments)</label></p>
