@@ -22,6 +22,7 @@
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} if (typeof scheduleSync === 'function') scheduleSync(); }
   const rec = (id) => (save.s[id] ||= {});
   const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0)
+    + Object.values(save.tr || {}).reduce((n, v) => n + (+v || 0), 0) + Math.min(10, save.photos || 0) * 5
     + Object.entries(save.m || {}).reduce((n, [id, m]) => n + (m.steps || 0) * 5 + (m.done ? ((D.missions || []).find((x) => x.id === id)?.bonus || 0) : 0), 0);
   const stampCount = () => Object.values(save.s).filter((r) => r.stamp).length;
 
@@ -102,6 +103,7 @@
       save.who = n;
     }
     localStorage.setItem(STORE + ':seen', '1');
+    if (window.BRIS_DB && !save.crew_id) { save.crew_id = newCrewId(); history.replaceState(null, '', `${location.pathname}?crew=${save.crew_id}`); }
     persist();
     pointer(false);
     $('#welcome').hidden = true; $('#tabs').hidden = false;
@@ -187,6 +189,7 @@
     updateMapMe();
     if (st.guide) guideMove();
     missionMove();
+    huntMove(); locMove();
   }
   function nearest() {
     let best = null;
@@ -280,6 +283,7 @@
       el.classList.toggle('near', v.d < NEAR_M && !rec(v.p.id).stamp);
       el.querySelector('.ds').textContent = `${fmtDist(v.d)} · ${costLabel(v.p.cost)}`;
     }
+    drawExtras(heading, W, pxH, horizonY);
     if (st.guide) drawGuide(heading);
     $('#edgeL').textContent = left ? `‹ ${left}` : '';
     $('#edgeR').textContent = right ? `${right} ›` : '';
@@ -426,7 +430,7 @@
       <div class="box"><p style="margin:0">${step.task}</p>
         ${step.type === 'walk' ? `<div class="walkbar"><span style="width:${Math.min(100, (s.walked / step.metres) * 100)}%"></span></div><small>${Math.round(s.walked)} of ${step.metres} m walked</small>` : ''}
         ${target && step.type === 'place' && d != null ? `<p class="fine" style="margin:8px 0 0">${fmtDist(d)} away · unlocks within ${step.radius} m</p>` : ''}</div>
-      <div class="box challenge"><h3>🎯 Challenge</h3><p style="margin:0">${step.challenge}</p></div>
+      <div class="box challenge"><h3>🎯 Challenge</h3><p style="margin:0">${step.challenge}</p><div class="actions"><button class="btn photo" data-photo="${m.title}: ${step.title}">📸 Post the proof</button></div></div>
       <div class="actions">
         ${target ? `<button class="btn go" id="mGuide">🧭 Guide me${step.type === 'walk' ? ` toward ${target.short}` : ''}</button>` : ''}
         ${target ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=walking">Google Maps</a>` : ''}
@@ -435,6 +439,7 @@
       <p class="fine"><button class="linkish" id="mQuit">Stop this quest</button></p>`);
     $('#mGuide')?.addEventListener('click', () => { closeSheet(); startGuide(target.id); });
     $('#mDone').addEventListener('click', () => completeStep(id));
+    wirePhotoButtons();
     if (!tipSeen('here')) setTimeout(() => coach([TIPS.here], 'here'), 450);
     $('#mQuit').addEventListener('click', () => { s.active = false; persist(); closeSheet(); renderMissions(); toast('Quest paused. Pick it up from Places'); });
   }
@@ -442,6 +447,7 @@
     const m = missionById[id], s = mstate(id), step = m.steps[s.step];
     if (step.type === 'place' && !rec(step.place).stamp) { rec(step.place).stamp = new Date().toISOString(); rec(step.place).by = save.who; }
     s.steps = Math.max(s.steps || 0, s.step + 1);
+    emit(m.emoji, s.step + 1 >= m.steps.length ? `finished the ${m.title}! 🎉` : `${m.title}: done "${step.title}"`);
     if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
     if (s.step + 1 >= m.steps.length) {
       s.done = true; s.active = false; s.finishedAt = Date.now(); persist();
@@ -537,9 +543,9 @@
     $$('.view').forEach((x) => { x.hidden = x.id !== v; });
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     if (v === 'ar') { startCam(); maybeLensTips(); } else stopCam();
-    if (v === 'map') { initMap(); drawRouteOnMap(); }
+    if (v === 'map') { initMap(); drawRouteOnMap(); drawMates(); renderShareBtn(); }
     if (v === 'list') { renderList(); renderMissions(); }
-    if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); }
+    if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); renderFeed(); pollPhotos(); }
   }
 
   // ---------- map ----------
@@ -599,6 +605,7 @@
       <p>${p.blurb}</p>
       <ul class="tips">${p.tips.map((t) => `<li>${t}</li>`).join('')}</ul>
       <div class="box look"><h3>👀 Look for</h3><p style="margin:0">${p.lookFor}</p>
+        <div class="actions"><button class="btn photo" data-photo="${p.short}">📸 Add a photo</button></div>
         <div class="actions"><button class="btn" id="lookDone" ${r.look ? 'disabled' : ''}>${r.look ? '✓ Found it (+5)' : 'Found it! (+5)'}</button></div></div>
       <div class="box quiz"><h3>🧠 Quick quiz</h3><p style="margin:0">${p.quiz.q}</p>
         <div class="opts">${p.quiz.a.map((a, i) => `<button data-i="${i}" class="${r.quizAns != null ? (i === p.quiz.c ? 'right' : i === r.quizAns ? 'wrong' : '') : ''}" ${r.quizAns != null ? 'disabled' : ''}>${a}</button>`).join('')}</div></div>
@@ -610,6 +617,7 @@
         <a class="btn" href="${dir}" target="_blank" rel="noopener">Google Maps</a>
         <a class="btn" href="${p.link}" target="_blank" rel="noopener">More</a>
       </div>`);
+    wirePhotoButtons();
     $('#guideMe').addEventListener('click', () => { closeSheet(); startGuide(id); });
     $('#lookDone').addEventListener('click', () => { rec(id).look = true; persist(); toast('+5 — nice eyes'); openPlace(id); });
     $$('.quiz .opts button').forEach((b) => b.addEventListener('click', () => {
@@ -620,6 +628,7 @@
     }));
     $('#stampIt').addEventListener('click', () => {
       rec(id).stamp = new Date().toISOString(); rec(id).by = save.who; persist();
+      emit(p.emoji, `collected the ${p.short} stamp`);
       celebrate(p); refreshMapIcons(); openPlace(id);
     });
   }
@@ -736,6 +745,245 @@
     setInterval(() => { if (!document.hidden && st.view === 'passport') pull(); }, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   })();
+
+  // ======================= CREW EXTRAS: feed, kuril hunt, crew map, photos =======================
+  const DB = String(window.BRIS_DB || '').replace(/\/+$/, '');
+  const crewOn = () => !!(DB && save.crew_id && save.who && localStorage.getItem(STORE + ':seen'));
+  const cp = (p, q = '') => `${DB}/crews/${save.crew_id}/${p}.json${q}`;
+  async function db(method, p, body, q) {
+    const r = await fetch(cp(p, q), { method, cache: 'no-store', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!r.ok) { const e = new Error(String(r.status)); e.status = r.status; throw e; }
+    return r.json();
+  }
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
+
+  // ---- 1. crew feed ----
+  st.feed = []; st.feedKeys = new Set(); st.feedPrimed = false;
+  async function emit(e, x) {
+    if (!crewOn()) return;
+    try { await db('POST', 'f', { n: save.who, d: save.dev, e: String(e).slice(0, 8), x: String(x).slice(0, 120), t: Date.now() }); pollFeed(); } catch {}
+  }
+  async function pollFeed() {
+    if (!crewOn()) return;
+    try {
+      const data = (await db('GET', 'f', undefined, '?orderBy=%22%24key%22&limitToLast=30')) || {};
+      const fresh = [];
+      for (const [k, v] of Object.entries(data).sort(([a], [b]) => (a < b ? -1 : 1))) {
+        if (!v || st.feedKeys.has(k)) continue;
+        st.feedKeys.add(k);
+        const it = { k, n: clean(v.n), d: String(v.d || ''), e: String(v.e || '•').slice(0, 8), x: String(v.x || '').slice(0, 120), t: +v.t || 0 };
+        st.feed.push(it);
+        if (st.feedPrimed && it.d !== save.dev && Date.now() - it.t < 15 * 60000) fresh.push(it);
+      }
+      st.feed.sort((a, b) => b.t - a.t); st.feed = st.feed.slice(0, 40);
+      st.feedPrimed = true;
+      fresh.forEach(popFeed);
+      if (st.view === 'passport') renderFeed();
+    } catch {}
+  }
+  function popFeed(it) {
+    const box = $('#popfeed');
+    const el = document.createElement('div'); el.className = 'pop';
+    el.innerHTML = `<span class="e">${esc(it.e)}</span><div><b>${esc(it.n)}</b> ${esc(it.x)}<small>${ago(it.t)}</small></div>`;
+    box.appendChild(el);
+    if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 4200);
+  }
+  function renderFeed() {
+    const el = $('#feed'); if (!el) return;
+    if (!crewOn()) { el.innerHTML = '<p class="fine">Join or start a crew (Invite someone) to see the feed.</p>'; return; }
+    el.innerHTML = st.feed.length ? st.feed.slice(0, 12).map((it) => `<div class="it"><span class="e">${esc(it.e)}</span><span><b>${esc(it.n)}</b> ${esc(it.x)}</span><small>${ago(it.t)}</small></div>`).join('') : '<p class="fine">Nothing yet. Go collect a stamp!</p>';
+  }
+
+  // ---- 2. daily kuril hunt ----
+  const HUNT_SPOTS = ['goma', 'qag', 'slq', 'qm', 'kurilpa-bridge', 'fish-lane', 'pagoda', 'streets-beach', 'neville-bonner', 'arbour', 'kombi'].filter((id) => byId[id]);
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+  const hash = (str) => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  function kurilSpot() { const p = byId[HUNT_SPOTS[hash(`${save.crew_id || 'solo'}|${today()}`) % HUNT_SPOTS.length]]; return { lat: p.lat, lng: p.lng, near: p }; }
+  save.tr ||= {};
+  st.hunt = { claimedBy: null };
+  const huntBand = (d) => d < 150 ? ['hot', '🔥 Hot! Look through the Lens'] : d < 300 ? ['warm', '♨️ Warm'] : d < 600 ? ['', '🙂 Cool'] : d < 1000 ? ['', '❄️ Cold'] : ['', '🥶 Freezing'];
+  function huntMove() {
+    const h = here(), chip = $('#huntChip'); if (!h || !$('#welcome').hidden) return;
+    chip.hidden = false;
+    if (save.tr[today()]) { chip.className = 'hunt-chip done'; chip.textContent = '🐀 Kuril found today ✓'; return; }
+    const d = dist(h, kurilSpot()); const [cls, txt] = huntBand(d);
+    chip.className = `hunt-chip ${cls}`; chip.textContent = `🐀 Kuril hunt: ${txt}`;
+  }
+  $('#huntChip').addEventListener('click', openHunt);
+  async function openHunt() {
+    const h = here(), k = kurilSpot(), d = h ? dist(h, k) : null, done = save.tr[today()];
+    if (crewOn()) { try { st.hunt.claimedBy = await db('GET', `tr/${today()}`); } catch {} }
+    const cb = st.hunt.claimedBy;
+    const pos = d == null ? 50 : Math.max(2, Math.min(98, 100 - (Math.min(d, 1200) / 1200) * 100));
+    openSheet(`<h2>🐀 Today's kuril hunt</h2>
+      <p>A kuril, the water rat Kurilpa is named after, is hiding at one of the places in this app near the apartments. It changes every day. Follow the meter; once you're within 150 m it shows up in the <b>Lens</b>. Get within about 50 m and tap it.</p>
+      <div class="meter"><i style="left:${pos}%"></i></div><p class="fine" style="margin:0">❄️ cold ←→ hot 🔥 ${d != null ? `· ${huntBand(d)[1]}` : ''}</p>
+      <div class="box">${done ? `✅ You found today's kuril (+${save.tr[today()]} pts).` : cb ? `🏆 <b>${esc(clean(cb.n))}</b> found it first, ${ago(cb.t)}. You can still find it for +20.` : '🏁 Nobody has found today\'s kuril yet. First finder gets <b>+50</b>, everyone after gets +20.'}</div>
+      <div class="actions"><button class="btn go" id="huntLens">◎ Hunt in the Lens</button></div>`);
+    $('#huntLens').addEventListener('click', () => { closeSheet(); show('ar'); });
+  }
+  async function claimKuril() {
+    const day = today(); if (save.tr[day]) return;
+    const h = here(); if (!h) return;
+    const d = dist(h, kurilSpot());
+    if (d > Math.max(55, Math.min(90, (st.acc || 0) + 25)) && !save.demo) { toast(`Closer! About ${fmtDist(d)} to go`); return; }
+    let pts = 20, first = false;
+    if (crewOn()) {
+      try { await db('PUT', `tr/${day}`, { n: save.who, d: save.dev, t: Date.now() }); pts = 50; first = true; }
+      catch (e) { try { st.hunt.claimedBy = await db('GET', `tr/${day}`); } catch {} }
+    } else { pts = 50; first = true; }
+    save.tr[day] = pts; persist();
+    celebrate({ emoji: '🐀', short: first ? 'Kuril found first!' : 'Kuril found!' });
+    emit('🐀', first ? 'found today\'s kuril first! (+50)' : 'found today\'s kuril too (+20)');
+    huntMove();
+  }
+
+  // ---- 4. crew map (opt-in, auto-off after 2 h) ----
+  st.mates = {}; st.mateMarkers = {}; let lastLocPush = 0;
+  const sharing = () => save.shareUntil && Date.now() < save.shareUntil;
+  function renderShareBtn() {
+    const b = $('#shareLoc'); if (!b) return;
+    b.hidden = !crewOn();
+    b.classList.toggle('on', !!sharing());
+    b.textContent = sharing() ? `📡 Sharing · ${Math.max(1, Math.round((save.shareUntil - Date.now()) / 60000))} min left` : '📡 Share my location';
+  }
+  $('#shareLoc').addEventListener('click', async () => {
+    if (sharing()) { save.shareUntil = 0; persist(); try { await db('DELETE', `loc/${save.dev}`); } catch {} toast('Stopped sharing your location'); }
+    else { save.shareUntil = Date.now() + 2 * 3600000; persist(); lastLocPush = 0; locMove(); toast('Sharing with the crew for 2 hours'); emit('📡', 'is sharing their location on the crew map'); }
+    renderShareBtn();
+  });
+  async function locMove() {
+    if (!crewOn()) return;
+    if (save.shareUntil && !sharing()) { save.shareUntil = 0; persist(); try { await db('DELETE', `loc/${save.dev}`); } catch {} renderShareBtn(); return; }
+    const h = st.pos; if (!sharing() || !h || save.demo || Date.now() - lastLocPush < 20000) return;
+    lastLocPush = Date.now();
+    try { await db('PUT', `loc/${save.dev}`, { n: save.who, lat: +h.lat.toFixed(5), lng: +h.lng.toFixed(5), t: Date.now() }); } catch {}
+  }
+  async function pollMates() {
+    if (!crewOn()) return;
+    try {
+      const data = (await db('GET', 'loc')) || {}; const m = {};
+      for (const [dev, v] of Object.entries(data)) {
+        if (dev === save.dev || !v || Date.now() - (+v.t || 0) > 15 * 60000) continue;
+        if (typeof v.lat !== 'number' || typeof v.lng !== 'number') continue;
+        m[dev] = { n: clean(v.n), lat: v.lat, lng: v.lng, t: +v.t };
+      }
+      st.mates = m; drawMates(); renderShareBtn();
+    } catch {}
+  }
+  function drawMates() {
+    if (!st.map) return;
+    for (const [dev, mk] of Object.entries(st.mateMarkers)) if (!st.mates[dev]) { mk.remove(); delete st.mateMarkers[dev]; }
+    for (const [dev, v] of Object.entries(st.mates)) {
+      const icon = L.divIcon({ className: '', html: `<div class="mate-dot"><b>${esc(v.n.slice(0, 1).toUpperCase())}</b><span>${esc(v.n)} · ${ago(v.t)}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+      if (st.mateMarkers[dev]) st.mateMarkers[dev].setLatLng([v.lat, v.lng]).setIcon(icon);
+      else st.mateMarkers[dev] = L.marker([v.lat, v.lng], { icon, zIndexOffset: 900 }).addTo(st.map);
+    }
+  }
+
+  // ---- AR extras: kuril + crewmates in the Lens ----
+  const extraEls = {};
+  function extraPin(key, cls, onClick) {
+    if (extraEls[key]) return extraEls[key];
+    const b = document.createElement('button'); b.className = `pin ${cls}`;
+    b.innerHTML = '<span class="bubble"><span class="em"></span><span><span class="nm"></span><span class="ds"></span></span></span><span class="stem"></span>';
+    if (onClick) b.addEventListener('click', onClick);
+    pinsEl.appendChild(b); extraEls[key] = b; return b;
+  }
+  function placeExtra(el, d, br, heading, W, pxH, horizonY, lift) {
+    const diff = norm180(br - heading);
+    if (Math.abs(diff) > HFOV / 2 + 6) { el.style.display = 'none'; return; }
+    const x = Math.min(W - 78, Math.max(78, W / 2 + diff * pxH));
+    el.style.display = ''; el.style.zIndex = '1500';
+    el.style.transform = `translate(${x}px, ${horizonY - lift}px) translate(-50%, -100%)`;
+  }
+  function drawExtras(heading, W, pxH, horizonY) {
+    const h = here(); if (!h) return;
+    // kuril: only within 150 m, only if not found yet
+    const k = kurilSpot(), kd = dist(h, k), kel = extraPin('kuril', 'kuril', claimKuril);
+    if (!save.tr[today()] && kd < 150 && !st.guide) {
+      kel.querySelector('.em').textContent = '🐀'; kel.querySelector('.nm').textContent = kd < 55 ? 'Tap to catch!' : 'A kuril!';
+      kel.querySelector('.ds').textContent = fmtDist(kd);
+      placeExtra(kel, kd, bearing(h, k), heading, W, pxH, horizonY, 20 + Math.min(60, kd / 3));
+    } else kel.style.display = 'none';
+    // crewmates sharing their location
+    for (const [dev, v] of Object.entries(st.mates)) {
+      const el = extraPin(`mate-${dev}`, 'person'); const d = dist(h, v);
+      el.querySelector('.em').textContent = '🧑'; el.querySelector('.nm').textContent = v.n; el.querySelector('.ds').textContent = `${fmtDist(d)} · ${ago(v.t)}`;
+      if (d > 5000 || st.guide) { el.style.display = 'none'; continue; }
+      placeExtra(el, d, bearing(h, v), heading, W, pxH, horizonY, 150);
+    }
+    for (const key of Object.keys(extraEls)) if (key.startsWith('mate-') && !st.mates[key.slice(5)]) { extraEls[key].remove(); delete extraEls[key]; }
+  }
+
+  // ---- 5. photos ----
+  st.photoMeta = {}; st.photoData = {};
+  let photoCtx = '';
+  function wirePhotoButtons() {
+    $$('#sheet [data-photo]').forEach((b) => b.addEventListener('click', () => {
+      if (!crewOn()) { toast('Start or join a crew first (Passport → Invite someone)'); return; }
+      photoCtx = b.dataset.photo; $('#photoIn').value = ''; $('#photoIn').click();
+    }));
+  }
+  async function compress(file) {
+    const bmp = await createImageBitmap(file).catch(() => null);
+    const img = bmp || await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    let max = 1000, q = 0.7, out = '';
+    for (let tries = 0; tries < 6; tries++) {
+      const sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      if (out.length <= 130000) return out;
+      max = Math.round(max * 0.8); q = Math.max(0.45, q - 0.08);
+    }
+    return out.length <= 130000 ? out : null;
+  }
+  $('#photoIn').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    toast('Uploading photo…');
+    try {
+      const data = await compress(f); if (!data) throw 0;
+      const ctx = photoCtx.slice(0, 120);
+      const { name } = await db('POST', 'ph', { n: save.who, d: save.dev, x: ctx, t: Date.now() });
+      await db('PUT', `pd/${name}`, data);
+      st.photoData[name] = data;
+      save.photos = (save.photos || 0) + 1; persist();
+      toast(save.photos <= 10 ? '📸 Posted to the crew wall (+5)' : '📸 Posted to the crew wall');
+      emit('📸', `posted a photo: ${ctx}`);
+      pollPhotos();
+    } catch { toast('Photo upload failed. Try again with signal'); }
+  });
+  async function pollPhotos() {
+    if (!crewOn()) { renderPhotos(); return; }
+    try {
+      const meta = (await db('GET', 'ph')) || {};
+      st.photoMeta = Object.fromEntries(Object.entries(meta).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [k, { n: clean(v.n), x: String(v.x || '').slice(0, 120), t: +v.t || 0 }]));
+      renderPhotos();
+      for (const k of Object.keys(st.photoMeta)) if (!st.photoData[k]) {
+        try { const d = await db('GET', `pd/${k}`); if (typeof d === 'string' && d.startsWith('data:image/jpeg;base64,')) { st.photoData[k] = d; renderPhotos(); } } catch {}
+      }
+    } catch {}
+  }
+  function renderPhotos() {
+    const el = $('#photos'); if (!el) return;
+    const list = Object.entries(st.photoMeta).sort(([, a], [, b]) => b.t - a.t);
+    if (!crewOn()) { el.innerHTML = '<p class="fine" style="grid-column:1/-1">Join or start a crew to share photos.</p>'; return; }
+    el.innerHTML = list.length ? list.map(([k, v]) => `<button data-ph="${k}" style="${st.photoData[k] ? `background-image:url('${st.photoData[k]}')` : ''}"><span>${esc(v.n)}</span></button>`).join('')
+      : '<p class="fine" style="grid-column:1/-1">No photos yet. Tap 📸 on any place or quest challenge.</p>';
+    $$('#photos [data-ph]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.ph, v = st.photoMeta[k];
+      openSheet(`<h2>📸 ${esc(v.x)}</h2>${st.photoData[k] ? `<img class="photo-big" src="${st.photoData[k]}" alt="${esc(v.x)}">` : '<p>Loading…</p>'}<p class="fine">${esc(v.n)} · ${ago(v.t)}</p>`);
+    }));
+  }
+
+  // one poller for everything crew-shared
+  function pollAll() { if (document.hidden || !crewOn()) return; pollFeed(); pollMates(); if (st.view === 'passport') pollPhotos(); }
+  setInterval(pollAll, 10000);
+  document.addEventListener('visibilitychange', pollAll);
+  setTimeout(pollAll, 1500);
 
   // ---------- add to home screen ----------
   const ua = navigator.userAgent;
