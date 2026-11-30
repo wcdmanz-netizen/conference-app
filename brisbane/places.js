@@ -2,7 +2,7 @@
 // cost: 0 = free, 1 = under ~$5 (e.g. 50c ferry), 2 = paid / ticketed.
 // Facts checked late Nov 2026; opening details can change, so tap "More" before you go.
 window.BRIS = {
-  home: { name: 'The Capitol Apartments, 35 Peel St', lat: -27.4767, lng: 153.0163 },
+  home: { name: 'The Capitol Apartments, 35 Peel St', lat: -27.47281, lng: 153.01578 },
 
   country: {
     title: 'Whose Country is this?',
@@ -52,7 +52,7 @@ window.BRIS = {
     },
     {
       id: 'kurilpa-bridge', name: 'Kurilpa Bridge', short: 'Kurilpa Bridge', emoji: '🌉',
-      lat: -27.4693, lng: 153.0150, cost: 0, area: 'South Bank ↔ CBD', mins: 15,
+      lat: -27.46918, lng: 153.01881, cost: 0, area: 'South Bank ↔ CBD', mins: 15,
       tag: 'Walk it at night',
       blurb: `Opened in 2009, it's the world's largest <b>tensegrity</b> bridge — masts and cables held up by balanced tension rather than solid supports, so it looks like it's mid-explosion. Walkers and cyclists only. After dark the LED lights put on a show.`,
       tips: ['Free', 'Best after sunset', 'Shortcut to Roma St'],
@@ -62,7 +62,7 @@ window.BRIS = {
     },
     {
       id: 'streets-beach', name: 'Streets Beach', short: 'Streets Beach', emoji: '🏖️',
-      lat: -27.4777, lng: 153.0226, cost: 0, area: 'South Bank', mins: 45,
+      lat: -27.47826, lng: 153.0236, cost: 0, area: 'South Bank', mins: 45,
       tag: 'A city-centre beach',
       blurb: `A man-made lagoon with real sand, lifeguards and a view of the CBD skyline — free. South Bank Parklands was built on the site of <b>World Expo 88</b>, which changed how Brisbane saw itself.`,
       tips: ['Free, lifeguard patrolled', 'Bring togs', 'Sunscreen — December sun bites'],
@@ -72,7 +72,7 @@ window.BRIS = {
     },
     {
       id: 'pagoda', name: 'Nepal Peace Pagoda', short: 'Peace Pagoda', emoji: '🛕',
-      lat: -27.4763, lng: 153.0212, cost: 0, area: 'South Bank', mins: 15,
+      lat: -27.47526, lng: 153.02136, cost: 0, area: 'South Bank', mins: 15,
       tag: 'A survivor from Expo 88',
       blurb: `Nepal's pavilion from Expo 88, hand-carved from timber by Nepalese craftspeople. When the Expo ended Brisbane fought to keep it, and it's one of the few pavilions still standing.`,
       tips: ['Free', 'Quiet, shady'],
@@ -92,17 +92,17 @@ window.BRIS = {
     },
     {
       id: 'fish-lane', name: 'Fish Lane street art', short: 'Fish Lane', emoji: '🐟',
-      lat: -27.4777, lng: 153.0156, cost: 0, area: 'South Brisbane', mins: 25,
+      lat: -27.47517, lng: 153.01527, cost: 0, area: 'South Brisbane', mins: 25,
       tag: 'Murals + good food, round the corner from home',
-      blurb: `A laneway of large murals, small bars and restaurants a couple of minutes from Capitol Apartments. Good for an evening wander or dinner with the crew.`,
-      tips: ['Free to wander', 'Dinner spot', '2 min from the apartments'],
+      blurb: `A laneway of large murals, small bars and restaurants a few minutes' walk from Capitol Apartments. Good for an evening wander or dinner with the crew.`,
+      tips: ['Free to wander', 'Dinner spot', '5 min from the apartments'],
       lookFor: 'Find a fish in the art. Then find the mural you\'d most want in your own office.',
       quiz: { q: 'Fish Lane is best known for…', a: ['A fish market', 'Street art murals', 'A ferry terminal'], c: 1 },
       link: 'https://www.google.com/maps/search/Fish+Lane+South+Brisbane'
     },
     {
       id: 'neville-bonner', name: 'Neville Bonner Bridge', short: 'Bonner Bridge', emoji: '🌉',
-      lat: -27.4740, lng: 153.0213, cost: 0, area: 'South Bank ↔ Queen\'s Wharf', mins: 10,
+      lat: -27.47479, lng: 153.02219, cost: 0, area: 'South Bank ↔ Queen\'s Wharf', mins: 10,
       tag: 'Named for a trailblazer',
       blurb: `This walking bridge opened in 2024, linking South Bank to Queen's Wharf. It's named for <b>Neville Bonner</b>, a Jagera man who became the first Aboriginal person to sit in the Australian Parliament (a Senator for Queensland from 1971).`,
       tips: ['Free', 'Great sunset river views'],
@@ -162,7 +162,7 @@ window.BRIS = {
     },
     {
       id: 'kp-cliffs', name: 'Kangaroo Point Cliffs', short: 'KP Cliffs', emoji: '🧗',
-      lat: -27.4792, lng: 153.0336, cost: 0, area: 'Kangaroo Point', mins: 45,
+      lat: -27.4779, lng: 153.03448, cost: 0, area: 'Kangaroo Point', mins: 45,
       tag: 'Sunset over the skyline',
       blurb: `Cliffs of pinkish volcanic <b>Brisbane tuff</b>, quarried by convicts in the colony's early days — you can see the same stone in old buildings across the city. Now it's a free lookout, and climbers abseil down them under floodlights at night. It's the best free sunset view of the CBD.`,
       tips: ['Free', 'Sunset ~6:30pm in Dec', 'Walk via Goodwill Bridge'],
@@ -172,7 +172,7 @@ window.BRIS = {
     },
     {
       id: 'story-bridge', name: 'Story Bridge & Howard Smith Wharves', short: 'Story Bridge', emoji: '🌁',
-      lat: -27.4640, lng: 153.0345, cost: 0, area: 'Fortitude Valley', mins: 60,
+      lat: -27.46313, lng: 153.03824, cost: 0, area: 'Fortitude Valley', mins: 60,
       tag: 'Icon + WWII air-raid shelters',
       blurb: `Opened in 1940, it's Australia's longest cantilever bridge, designed by John Bradfield (who also did the Sydney Harbour Bridge). Underneath, Howard Smith Wharves has riverside bars and Second World War air-raid shelters built into the cliff. Walking across is free; the guided climb is the expensive option.`,
       tips: ['Free to walk', 'Climb is pricey', 'Wharves for a drink'],
@@ -192,7 +192,7 @@ window.BRIS = {
     },
     {
       id: 'kombi', name: 'Coffee Kombi', short: 'Coffee Kombi', emoji: '🚐',
-      lat: -27.4800, lng: 153.0192, cost: 1, area: 'River Quay, South Bank', mins: 20,
+      lat: -27.48023, lng: 153.02489, cost: 1, area: 'River Quay, South Bank', mins: 20,
       tag: 'Coffee from a 1964 Kombi by the river',
       blurb: `A 1964 Volkswagen Kombi parked under a big fig tree on the Clem Jones Promenade at River Quay, pouring specialty coffee since 2014. It opens at <b>5:30am</b> (weekdays until 11:30am), so it's the earliest good coffee near the apartments. Take it to the river wall and watch the city wake up.`,
       tips: ['Opens 5:30am', 'Weekdays to 11:30am', 'Riverside perch'],
@@ -202,7 +202,7 @@ window.BRIS = {
     },
     {
       id: 'morning-after', name: 'Morning After', short: 'Morning After', emoji: '🍳',
-      lat: -27.4818, lng: 153.0118, cost: 2, area: 'West End', mins: 60,
+      lat: -27.48078, lng: 153.00988, cost: 2, area: 'West End', mins: 60,
       tag: 'Breakfast carbonara, West End',
       blurb: `A bright, airy West End café on the corner of Vulture and Cambridge Streets, under The Glass Factory, open from <b>7am</b> daily. Famous for its <b>breakfast carbonara</b> (pappardelle, a 63-degree egg, guanciale), plus a Vietnamese-style omelette and fried-chicken eggs benny. Coffee is 5 Senses.`,
       tips: ['Opens 7am', 'Usually a wait later on', 'Get the carbonara'],
@@ -222,7 +222,7 @@ window.BRIS = {
     },
     {
       id: 'new-farm', name: 'New Farm Park & Powerhouse', short: 'New Farm', emoji: '🏭',
-      lat: -27.4689, lng: 153.0527, cost: 1, area: 'New Farm', mins: 90,
+      lat: -27.46908, lng: 153.05439, cost: 1, area: 'New Farm', mins: 90,
       tag: 'CityCat there, picnic, art',
       blurb: `Take the 50c CityCat to New Farm Park. Next door, the Brisbane Powerhouse is a former power station turned into an arts centre, with free art in the turbine hall and bars overlooking the river. In December the poinciana trees in the park should be flowering red.`,
       tips: ['50c CityCat', 'Powerhouse is free to wander'],
@@ -246,7 +246,7 @@ window.BRIS = {
     {
       id: 'breakfast', title: 'Breakfast Quest', emoji: '🥐', bonus: 30,
       when: 'Best started 6:15–6:30am (coffee from 5:30, breakfast from 7)',
-      intro: 'Sunrise coffee from a 1964 Kombi on the river, a walk-and-talk through South Brisbane, then West End\'s most famous breakfast. About 2 km on foot, 75 minutes, around $35 each.',
+      intro: 'Sunrise coffee from a 1964 Kombi on the river, a walk-and-talk through South Brisbane, then West End\'s most famous breakfast. About 3 km on foot: 16 minutes to the Kombi, 22 minutes on to breakfast. Leave by 6:15 to arrive just after Morning After opens at 7. Around $35 each.',
       steps: [
         { type: 'place', place: 'kombi', radius: 120, title: 'Find the Kombi',
           task: 'Follow the guide to the river. Somewhere under a fig tree is a 1964 VW Kombi pouring coffee. Order two, then find a perch on the river wall.',
