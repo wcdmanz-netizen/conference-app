@@ -30,10 +30,6 @@ python3 -m http.server 8080
 
 Add `?now=2026-12-01T11:10` to the URL to preview the "On now" view at a given Brisbane time.
 
-## Brisbane Lens (`/brisbane/`)
+## Brisbane Lens
 
-A small location-based AR explorer for free and cheap things around Brisbane, living alongside the
-programme app at `/brisbane/`. Point your phone and places float where they really are (camera + GPS +
-compass); tap one for the story, a "look for" challenge, a quiz, and a stamp when you're within 150 m.
-Edit places in `brisbane/places.js`. Stamps are stored per device in localStorage. Demo mode (Passport tab)
-pretends you're at the conference hotel, for testing from anywhere.
+Moved to its own repo: https://github.com/wcdmanz-netizen/brisbane-lens (live at https://wcdmanz-netizen.github.io/brisbane-lens/). `/brisbane/` here just redirects.
