@@ -84,6 +84,7 @@
     new ResizeObserver(setStick).observe(top); setStick();
 
     $('#searchBtn').addEventListener('click', openSearch);
+    $('#qrBtn').addEventListener('click', openShareApp);
     $('#searchClose').addEventListener('click', closeSearch);
     let t;
     $('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { state.query = e.target.value; render(); }, 120); });
@@ -358,6 +359,36 @@
     $('#sheet').hidden = true; $('#backdrop').hidden = true; document.body.style.overflow = '';
     $('#sheet').dataset.id = '';
     if (pop && location.hash.includes('s=')) history.replaceState(null, '', `#d=${state.view}`);
+  }
+
+  // ---- Share the app (QR code)
+  function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+  function openShareApp() {
+    const url = appUrl();
+    let svg = '';
+    try {
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    } catch { svg = ''; }
+    const sheet = $('#sheet');
+    sheet.dataset.id = '';
+    sheet.innerHTML = `<div class="grab"></div><button class="close" aria-label="Close">×</button>
+      <div class="share-app">
+        <h2 id="sheetTitle">Share this app</h2>
+        <p class="hint">Hold this up for someone to scan with their phone camera.</p>
+        <div class="qr" role="img" aria-label="QR code linking to ${esc(url)}">${svg || '<p>QR code unavailable</p>'}</div>
+        <p class="qr-url">${esc(url.replace(/^https?:\/\//, ''))}</p>
+        <div class="actions">
+          <button class="btn accent" id="shareAppLink">Share link</button>
+          <button class="btn ghost" id="copyAppLink">Copy link</button>
+        </div>
+      </div>`;
+    $('#backdrop').hidden = false; sheet.hidden = false; sheet.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    $('.close', sheet).addEventListener('click', () => closeSheet());
+    $('#shareAppLink').addEventListener('click', () => shareUrl(url, 'ASCILITE 2026 programme'));
+    $('#copyAppLink').addEventListener('click', async () => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link', url); } });
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch {}
   }
 
   // ---- Share / calendar / toast

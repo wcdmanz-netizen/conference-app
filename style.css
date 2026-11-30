@@ -126,3 +126,12 @@ main { max-width: 860px; margin: 0 auto; padding: 8px 12px 40px; outline: none; 
 .toast.show { transform: translateX(-50%) translateY(0); }
 mark { background: #fff2a8; color: inherit; border-radius: 2px; }
 @media (prefers-color-scheme: dark) { mark { background: #5c4d00; } }
+
+/* Share-app QR */
+.top-btns { display: flex; gap: 8px; }
+.share-app { text-align: center; }
+.share-app .actions { justify-content: center; }
+.qr { background: #fff; padding: 14px; border-radius: 16px; width: min(78vw, 340px); margin: 8px auto 6px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+.qr svg { display: block; width: 100%; height: auto; }
+.qr svg path, .qr svg rect[fill="black"] { fill: #13233a; }
+.qr-url { font-weight: 700; font-size: 15px; margin: 6px 0 0; word-break: break-all; }

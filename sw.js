@@ -1,6 +1,6 @@
 // Offline support: app shell cache-first, programme data network-first.
 const VERSION = '__BUILD__';
-const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg'];
+const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'vendor/qrcode.js'];
 const CACHE = `ascilite26-${VERSION}`;
 
 self.addEventListener('install', (e) => {

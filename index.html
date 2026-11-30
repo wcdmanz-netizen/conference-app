@@ -19,9 +19,14 @@
         <h1>ASCILITE <span>2026</span></h1>
         <p class="where">Brisbane · times in AEST</p>
       </div>
+      <div class="top-btns">
+      <button class="icon-btn" id="qrBtn" aria-label="Share this app (QR code)">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zM13 13h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2zm-6 2h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/></svg>
+      </button>
       <button class="icon-btn" id="searchBtn" aria-label="Search the programme">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
+      </div>
     </div>
     <nav class="days" id="days" role="tablist" aria-label="Programme days"></nav>
     <div class="filters" id="filters"></div>
@@ -43,6 +48,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
