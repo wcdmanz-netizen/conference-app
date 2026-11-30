@@ -176,6 +176,7 @@
     }
     if (st.view === 'list') renderList();
     updateMapMe();
+    if (st.guide) guideMove();
   }
   function nearest() {
     let best = null;
@@ -246,7 +247,8 @@
       dot.style.display = d <= st.range ? '' : 'none';
       dot.style.left = `${52 + Math.sin(diff * rad) * rr}px`; dot.style.top = `${52 - Math.cos(diff * rad) * rr}px`;
       dot.classList.toggle('done', !!rec(p.id).stamp);
-      if (d > st.range) { el.style.display = 'none'; continue; }
+      if (st.guide && p.id !== st.guide.id) { el.style.display = 'none'; continue; }
+      if (d > st.range && !st.guide) { el.style.display = 'none'; continue; }
       if (Math.abs(diff) > HFOV / 2 + 6) { el.style.display = 'none'; diff < 0 ? left++ : right++; continue; }
       vis.push({ p, d, x: Math.min(W - 78, Math.max(78, W / 2 + diff * pxH)) });
     }
@@ -264,13 +266,99 @@
       el.style.zIndex = String(1000 - Math.round(v.d / 10));
       el.style.transform = `translate(${v.x}px, ${y}px) translate(-50%, -100%) scale(${scale})`;
       el.classList.toggle('done', !!rec(v.p.id).stamp);
+      el.classList.toggle('target', !!st.guide && st.guide.id === v.p.id);
       el.classList.toggle('near', v.d < NEAR_M && !rec(v.p.id).stamp);
       el.querySelector('.ds').textContent = `${fmtDist(v.d)} · ${costLabel(v.p.cost)}`;
     }
+    if (st.guide) drawGuide(heading);
     $('#edgeL').textContent = left ? `‹ ${left}` : '';
     $('#edgeR').textContent = right ? `${right} ›` : '';
   }
   function setStatus(t) { $('#status').textContent = t; }
+
+  // ---------- AR guide: follow the walking route with a floating arrow ----------
+  // Walking route from the FOSSGIS OSRM foot router (OpenStreetMap data); straight line if unavailable.
+  async function fetchRoute(from, to) {
+    const u = `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(u, { signal: ctl.signal }); clearTimeout(tm);
+      const j = await r.json();
+      const c = j?.routes?.[0]?.geometry?.coordinates;
+      if (c && c.length > 1) return { path: c.map(([lng, lat]) => ({ lat, lng })), routed: true };
+    } catch {}
+    return { path: [from, to], routed: false };
+  }
+  async function startGuide(id) {
+    const p = byId[id], h = here();
+    if (!h) { toast('Waiting for your location…'); return; }
+    st.guide = { id, path: [h, p], idx: 0, routed: false, arrived: false, started: Date.now() };
+    $('#ar').classList.add('guiding'); document.body.classList.add('guiding'); $('#guide').hidden = false;
+    $('#gEmoji').textContent = p.emoji; $('#gName').textContent = p.name; $('#gMeta').textContent = 'Finding a walking route…';
+    show('ar');
+    const r = await fetchRoute(h, p);
+    if (!st.guide || st.guide.id !== id) return;
+    // make sure the path ends at the place itself
+    const last = r.path[r.path.length - 1];
+    if (dist(last, p) > 15) r.path.push({ lat: p.lat, lng: p.lng });
+    Object.assign(st.guide, { path: r.path, routed: r.routed, idx: 0 });
+    if (!r.routed) toast('No route found — pointing straight there');
+    drawRouteOnMap(); guideMove();
+  }
+  function endGuide() {
+    st.guide = null; $('#ar').classList.remove('guiding'); document.body.classList.remove('guiding'); $('#guide').hidden = true;
+    if (st.routeLine) { st.routeLine.remove(); st.routeLine = null; }
+  }
+  $('#gEnd').addEventListener('click', endGuide);
+  $('#gCam').addEventListener('click', () => {
+    if (st.camStream) { stopCam(); st.wantCam = false; toast('Camera off — just the arrow'); }
+    else { st.wantCam = true; startCam(); }
+    $('#gCam').textContent = st.wantCam ? '📷 Camera' : '📷 Off';
+  });
+  // advance along the route: snap to the nearest vertex ahead, then aim ~25 m further on
+  function guideMove() {
+    const g = st.guide, h = here(); if (!g || !h) return;
+    let best = g.idx, bd = Infinity;
+    for (let i = g.idx; i < Math.min(g.path.length, g.idx + 40); i++) { const d = dist(h, g.path[i]); if (d < bd) { bd = d; best = i; } }
+    g.idx = best;
+    let t = best; while (t < g.path.length - 1 && dist(h, g.path[t]) < 25) t++;
+    g.next = g.path[t];
+    let remain = dist(h, g.path[best]);
+    for (let i = best; i < g.path.length - 1; i++) remain += dist(g.path[i], g.path[i + 1]);
+    g.remain = remain;
+    const p = byId[g.id], toPlace = dist(h, p);
+    // the turn after the next waypoint, for "turn left/right ahead" hints
+    let k = t; while (k < g.path.length - 1 && dist(g.path[t], g.path[k]) < 20) k++;
+    g.turn = t < g.path.length - 1 && k > t ? norm180(bearing(g.path[t], g.path[k]) - bearing(h, g.path[t])) : 0;
+    g.turnIn = dist(h, g.path[t]);
+    if (!g.arrived && (toPlace < 35 || (toPlace < NEAR_M && remain < 40))) {
+      g.arrived = true; if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]);
+      toast(`${p.emoji} You've arrived at ${p.short}!`);
+      setTimeout(() => { endGuide(); openPlace(p.id); }, 1600);
+    }
+    $('#gMeta').textContent = `${fmtDist(remain)} · ~${walkMins(remain)} min walk${g.routed ? '' : ' (straight line)'}`;
+  }
+  function drawGuide(heading) {
+    const g = st.guide, h = here(); if (!g || !h || !g.next) return;
+    const diff = norm180(bearing(h, g.next) - heading);
+    const arrow = $('#gArrow');
+    arrow.style.transform = `rotateX(58deg) rotateZ(${diff}deg)`;
+    arrow.classList.toggle('off', Math.abs(diff) > 60);
+    arrow.classList.toggle('arrived', g.arrived);
+    let hint;
+    if (g.arrived) hint = '🎉 You\'re here!';
+    else if (Math.abs(diff) > 150) hint = '↩︎ Turn around';
+    else if (diff < -35) hint = '⬅︎ Turn left';
+    else if (diff > 35) hint = 'Turn right ➡︎';
+    else if (g.turnIn < 40 && Math.abs(g.turn) > 40) hint = `${g.turn < 0 ? '⬅︎ Left' : 'Right ➡︎'} in ${fmtDist(Math.max(5, g.turnIn))}`;
+    else hint = `⬆︎ Straight on · ${fmtDist(g.remain)}`;
+    $('#gHint').textContent = hint;
+  }
+  function drawRouteOnMap() {
+    if (!st.map || !st.guide) return;
+    if (st.routeLine) st.routeLine.remove();
+    st.routeLine = L.polyline(st.guide.path.map((p) => [p.lat, p.lng]), { color: '#7b5cd6', weight: 6, opacity: .85 }).addTo(st.map);
+  }
 
   // ---------- views ----------
   $$('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
@@ -279,7 +367,7 @@
     $$('.view').forEach((x) => { x.hidden = x.id !== v; });
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     if (v === 'ar') startCam(); else stopCam();
-    if (v === 'map') initMap();
+    if (v === 'map') { initMap(); drawRouteOnMap(); }
     if (v === 'list') renderList();
     if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); }
   }
@@ -348,9 +436,11 @@
         <button class="btn stampit" id="stampIt" ${r.stamp || !canStamp ? 'disabled' : ''}>${r.stamp ? '✓ Stamped' : canStamp ? 'Collect stamp (+10)' : `Stamp unlocks within ${NEAR_M} m`}</button>
       </div>
       <div class="actions">
-        <a class="btn go" href="${dir}" target="_blank" rel="noopener">Walk there</a>
+        <button class="btn go" id="guideMe">🧭 Guide me</button>
+        <a class="btn" href="${dir}" target="_blank" rel="noopener">Google Maps</a>
         <a class="btn" href="${p.link}" target="_blank" rel="noopener">More</a>
       </div>`);
+    $('#guideMe').addEventListener('click', () => { closeSheet(); startGuide(id); });
     $('#lookDone').addEventListener('click', () => { rec(id).look = true; persist(); toast('+5 — nice eyes'); openPlace(id); });
     $$('.quiz .opts button').forEach((b) => b.addEventListener('click', () => {
       const i = +b.dataset.i; const ok = i === p.quiz.c;
