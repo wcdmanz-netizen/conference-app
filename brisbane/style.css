@@ -24,6 +24,7 @@ a { color: var(--jac); }
 .invite { background: #f2b13422; border: 1px solid #f2b13466; color: #fff; border-radius: 12px; padding: 10px 12px; margin: 0 0 16px; }
 .who input { display: block; width: 100%; margin-top: 6px; padding: 12px; border-radius: 12px; border: 0; font: inherit; font-size: 17px; }
 .crew { display: grid; gap: 6px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); margin-right: 6px; animation: pulse 2s infinite; }
 .crew .mate { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .crew .mate.me { border-color: var(--jac); background: var(--jac-soft); }
 .crew .rank { font-weight: 800; width: 22px; color: var(--muted); }

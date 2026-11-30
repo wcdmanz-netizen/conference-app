@@ -19,7 +19,7 @@
     costFilter: 'all', manualHeading: 0, nearToasted: new Set(), hasOrientation: false
   };
   function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { who: '', s: {}, demo: false }; } catch { return { who: '', s: {}, demo: false }; } }
-  function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} }
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} if (typeof scheduleSync === 'function') scheduleSync(); }
   const rec = (id) => (save.s[id] ||= {});
   const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0);
   const stampCount = () => Object.values(save.s).filter((r) => r.stamp).length;
@@ -47,6 +47,8 @@
   // ---------- welcome ----------
   // ---------- invites + crew (no server: links carry the data) ----------
   save.crew ||= {};
+  save.dev ||= Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const newCrewId = () => Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
   const qs = new URLSearchParams(location.search);
   const clean = (n) => String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 24);
   const b64e = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -67,6 +69,9 @@
     } catch {}
   }
   if (qs.has('p') || qs.has('from')) history.replaceState(null, '', location.pathname);
+  const crewParam = String(qs.get('crew') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  if (crewParam && crewParam !== save.crew_id) { save.crew_id = crewParam; save.live = {}; }
+  if (qs.has('crew')) history.replaceState(null, '', location.pathname);
   if (inviter && !localStorage.getItem(STORE + ':seen')) {
     $('#invite').hidden = false; $('#invite').innerHTML = `👋 <b>${inviter}</b> invited you to explore Brisbane with the crew.`;
     if (!save.crew[inviter.toLowerCase()]) { save.crew[inviter.toLowerCase()] = { n: inviter, s: [], pts: 0, t: 0 }; }
@@ -96,6 +101,7 @@
     startGeo();
     renderList(); renderPassport();
     show(st.openPassport ? 'passport' : withAR ? 'ar' : 'map');
+    st.syncNow && st.syncNow();
     requestAnimationFrame(loop);
   }
 
@@ -275,7 +281,7 @@
     if (v === 'ar') startCam(); else stopCam();
     if (v === 'map') initMap();
     if (v === 'list') renderList();
-    if (v === 'passport') renderPassport();
+    if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); }
   }
 
   // ---------- map ----------
@@ -388,7 +394,17 @@
     $$('#stamps .stamp').forEach((b) => b.addEventListener('click', () => openPlace(b.dataset.id)));
     $('#demo').checked = !!save.demo;
     const me = { n: save.who, s: P.filter((p) => rec(p.id).stamp).map((p) => p.id), pts: points(), me: true };
-    const all = [me, ...Object.values(save.crew)].sort((a, b) => b.pts - a.pts || b.s.length - a.s.length);
+    // merge live board + link-shared scores; one row per name, newest wins
+    const byName = {};
+    for (const m of [...Object.values(save.crew), ...Object.values(save.live || {})]) {
+      const k = m.n.toLowerCase(); if (k === String(save.who).toLowerCase()) continue;
+      if (!byName[k] || (m.t || 0) >= (byName[k].t || 0)) byName[k] = m;
+    }
+    const all = [me, ...Object.values(byName)].sort((a, b) => b.pts - a.pts || b.s.length - a.s.length);
+    $('#liveState').innerHTML = !window.BRIS_DB ? 'Board updates when people send score links.'
+      : st.liveOk === false ? 'Live board unreachable right now; score links still work.'
+      : save.crew_id ? `<span class="live-dot"></span>Live crew board${st.lastSync ? ` · updated ${new Date(st.lastSync).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}` : ''}`
+      : 'Tap <b>Invite someone</b> to start a live crew board.';
     $('#crew').innerHTML = all.map((m, i) => `<div class="mate${m.me ? ' me' : ''}"><span class="rank">${i + 1}</span><span><span class="nm">${m.n}${m.me ? ' (you)' : ''}</span><br><span class="em">${m.s.length ? m.s.map((id) => byId[id].emoji).join(' ') : (m.me || m.t) ? 'No stamps yet' : 'Joined — waiting for their score'}</span></span><span class="pts">${m.pts} pts</span></div>`).join('')
       + (all.length === 1 ? '<p class="fine">Just you so far. Invite the others!</p>' : '');
   }
@@ -406,7 +422,8 @@
   });
   $('#shareApp').addEventListener('click', () => {
     let svg = '';
-    const inv = `${appUrl()}?from=${encodeURIComponent(save.who)}`;
+    if (window.BRIS_DB && !save.crew_id) { save.crew_id = newCrewId(); persist(); }
+    const inv = `${appUrl()}?from=${encodeURIComponent(save.who)}${save.crew_id ? `&crew=${save.crew_id}` : ''}`;
     try { const q = qrcode(0, 'M'); q.addData(inv); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
     openSheet(`<div class="share-app"><h2>Invite someone</h2><p>Have them scan this with their phone camera. They'll pick a name and join the crew board.</p>${svg}
       <div class="actions"><button class="btn go" id="sendInvite">Send invite link</button></div></div>`);
@@ -421,6 +438,45 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2800); }
 
   // ---------- offline ----------
+  // ---------- live crew board (Firebase Realtime Database, REST; each phone writes only its own row) ----------
+  var scheduleSync;
+  (() => {
+    const base = String(window.BRIS_DB || '').replace(/\/+$/, '');
+    let t = null, busy = false;
+    const url = (p) => `${base}/crews/${save.crew_id}/m${p}.json`;
+    async function push() {
+      if (!base || !save.crew_id || !save.who || !localStorage.getItem(STORE + ':seen')) return;
+      const s = P.filter((p) => rec(p.id).stamp).map((p) => p.id).join(',');
+      try {
+        const r = await fetch(url(`/${save.dev}`), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: save.who, s, pts: points(), t: Date.now() }) });
+        st.liveOk = r.ok;
+      } catch { st.liveOk = false; }
+    }
+    async function pull() {
+      if (!base || !save.crew_id || busy) return;
+      busy = true;
+      try {
+        const r = await fetch(url(''), { cache: 'no-store' });
+        if (!r.ok) throw 0;
+        const data = (await r.json()) || {};
+        const live = {};
+        for (const [dev, m] of Object.entries(data)) {
+          if (dev === save.dev || !m || typeof m !== 'object') continue;
+          const n = clean(m.n); if (!n) continue;
+          live[dev] = { n, s: String(m.s || '').split(',').filter((id) => byId[id]), pts: Math.max(0, Math.min(1000, +m.pts || 0)), t: +m.t || 0, live: true };
+        }
+        save.live = live; st.liveOk = true; st.lastSync = Date.now();
+        try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {}
+        if (st.view === 'passport') renderPassport();
+      } catch { st.liveOk = false; }
+      busy = false;
+    }
+    scheduleSync = () => { clearTimeout(t); t = setTimeout(push, 800); };
+    st.syncNow = async () => { await push(); await pull(); };
+    setInterval(() => { if (!document.hidden && st.view === 'passport') pull(); }, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+  })();
+
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 
   // test hook
