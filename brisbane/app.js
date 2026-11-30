@@ -21,7 +21,8 @@
   function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { who: '', s: {}, demo: false }; } catch { return { who: '', s: {}, demo: false }; } }
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} if (typeof scheduleSync === 'function') scheduleSync(); }
   const rec = (id) => (save.s[id] ||= {});
-  const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0);
+  const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0)
+    + Object.entries(save.m || {}).reduce((n, [id, m]) => n + (m.steps || 0) * 5 + (m.done ? ((D.missions || []).find((x) => x.id === id)?.bonus || 0) : 0), 0);
   const stampCount = () => Object.values(save.s).filter((r) => r.stamp).length;
 
   // ---------- geo maths ----------
@@ -39,7 +40,7 @@
   const norm180 = (d) => ((d + 540) % 360) - 180;
   const fmtDist = (m) => (m == null ? '' : m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`);
   const walkMins = (m) => Math.max(1, Math.round(m / 80));
-  const costLabel = (c) => ['Free', 'Under $5', 'Ticketed'][c];
+  const costLabel = (c) => ['Free', 'Low cost', 'Paid'][c];
   const costCls = (c) => ['free', 'cheap', 'paid'][c];
   const here = () => (save.demo ? D.home : st.pos);
   const distTo = (p) => (here() ? dist(here(), p) : null);
@@ -107,7 +108,7 @@
     st.wantCam = withAR;
     await askOrientation();
     startGeo();
-    renderList(); renderPassport();
+    renderList(); renderPassport(); renderMissions();
     show(st.openPassport ? 'passport' : withAR ? 'ar' : 'map');
     st.syncNow && st.syncNow();
     requestAnimationFrame(loop);
@@ -185,6 +186,7 @@
     if (st.view === 'list') renderList();
     updateMapMe();
     if (st.guide) guideMove();
+    missionMove();
   }
   function nearest() {
     let best = null;
@@ -342,7 +344,7 @@
     if (!g.arrived && (toPlace < 35 || (toPlace < NEAR_M && remain < 40))) {
       g.arrived = true; if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]);
       toast(`${p.emoji} You've arrived at ${p.short}!`);
-      setTimeout(() => { endGuide(); openPlace(p.id); }, 1600);
+      setTimeout(() => { endGuide(); if (!missionArrive(p.id)) openPlace(p.id); }, 1600);
     }
     $('#gMeta').textContent = `${fmtDist(remain)} · ~${walkMins(remain)} min walk${g.routed ? '' : ' (straight line)'}`;
   }
@@ -368,6 +370,114 @@
     st.routeLine = L.polyline(st.guide.path.map((p) => [p.lat, p.lng]), { color: '#7b5cd6', weight: 6, opacity: .85 }).addTo(st.map);
   }
 
+  // ---------- missions ----------
+  const MISSIONS = D.missions || [];
+  const missionById = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
+  save.m ||= {};
+  const mstate = (id) => (save.m[id] ||= { step: 0, steps: 0, done: false, active: false, walked: 0 });
+  const activeMission = () => MISSIONS.find((m) => save.m[m.id]?.active && !save.m[m.id]?.done);
+  function renderMissions() {
+    $('#missions').innerHTML = MISSIONS.map((m) => {
+      const s = save.m[m.id]; const pct = s ? (s.done ? 100 : Math.round((s.step / m.steps.length) * 100)) : 0;
+      return `<button class="mission" data-mid="${m.id}"><h4>${m.emoji} ${m.title}${s?.done ? ' ✓' : ''}</h4><p>${s?.done ? 'Complete! Tap to see it again.' : s?.active ? `Step ${s.step + 1} of ${m.steps.length}: ${m.steps[s.step].title}` : m.when}</p><div class="prog"><span style="width:${pct}%"></span></div></button>`;
+    }).join('');
+    $$('#missions .mission').forEach((b) => b.addEventListener('click', () => openMission(b.dataset.mid)));
+    updateMissionBar();
+  }
+  function updateMissionBar() {
+    const m = activeMission(), bar = $('#missionBar');
+    if (!m) {
+      const fresh = MISSIONS.find((x) => !save.m[x.id]?.done && !save.m[x.id]?.active);
+      bar.hidden = !fresh; bar.dataset.fresh = fresh ? fresh.id : '';
+      if (fresh) bar.innerHTML = `${fresh.emoji} New mission: ${fresh.title}<small>Tap to see the quest</small>`;
+      return;
+    }
+    bar.dataset.fresh = '';
+    const s = save.m[m.id], step = m.steps[s.step];
+    bar.hidden = false;
+    bar.innerHTML = `${m.emoji} ${m.title} · ${s.step + 1}/${m.steps.length}<small>${step.title}${step.type === 'walk' ? ` · ${Math.min(step.metres, Math.round(s.walked))}/${step.metres} m` : ''}</small>`;
+  }
+  $('#missionBar').addEventListener('click', () => { const m = activeMission(); const id = m ? m.id : $('#missionBar').dataset.fresh; if (id) openMission(id); });
+
+  function openMission(id) {
+    const m = missionById[id], s = mstate(id);
+    const stepsHTML = `<ol class="steps">${m.steps.map((st_, i) => {
+      const cls = s.done || i < s.step ? 'done' : (s.active && i === s.step ? 'now' : '');
+      const where = st_.type === 'place' ? `${byId[st_.place].emoji} ${byId[st_.place].name}` : `🚶 walk ${st_.metres} m`;
+      return `<li class="${cls}"><span class="n">${cls === 'done' ? '✓' : i + 1}</span><span><b>${st_.title}</b><small>${where}</small></span></li>`;
+    }).join('')}</ol>`;
+    if (s.done) {
+      openSheet(`<h2>${m.emoji} ${m.title}: complete!</h2><p>Finished ${new Date(s.finishedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}. +${m.bonus} bonus points, and the ${m.emoji} badge on the crew board.</p>${stepsHTML}
+        <div class="actions"><button class="btn" id="mRedo">Play again</button></div>`);
+      $('#mRedo').addEventListener('click', () => { save.m[id] = { step: 0, steps: 0, done: false, active: true, walked: 0 }; persist(); openMission(id); });
+      return;
+    }
+    if (!s.active) {
+      openSheet(`<h2>${m.emoji} ${m.title}</h2><p class="tag">${m.when}</p><p>${m.intro}</p>${stepsHTML}
+        <p class="fine">Each of you plays on your own phone; finish it to earn the ${m.emoji} badge on the crew board.</p>
+        <div class="actions"><button class="btn go" id="mStart">Start the quest</button></div>`);
+      $('#mStart').addEventListener('click', () => { s.active = true; s.step = 0; s.walked = 0; s.startedAt = Date.now(); persist(); renderMissions(); openMission(id); });
+      return;
+    }
+    const step = m.steps[s.step];
+    const target = step.type === 'place' ? byId[step.place] : m.steps.slice(s.step + 1).map((x) => x.place && byId[x.place]).find(Boolean);
+    const d = target ? distTo(target) : null;
+    openSheet(`<h2>${m.emoji} Step ${s.step + 1} of ${m.steps.length}: ${step.title}</h2>${stepsHTML}
+      <div class="box"><p style="margin:0">${step.task}</p>
+        ${step.type === 'walk' ? `<div class="walkbar"><span style="width:${Math.min(100, (s.walked / step.metres) * 100)}%"></span></div><small>${Math.round(s.walked)} of ${step.metres} m walked</small>` : ''}
+        ${target && step.type === 'place' && d != null ? `<p class="fine" style="margin:8px 0 0">${fmtDist(d)} away · unlocks within ${step.radius} m</p>` : ''}</div>
+      <div class="box challenge"><h3>🎯 Challenge</h3><p style="margin:0">${step.challenge}</p></div>
+      <div class="actions">
+        ${target ? `<button class="btn go" id="mGuide">🧭 Guide me${step.type === 'walk' ? ` toward ${target.short}` : ''}</button>` : ''}
+        ${target ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=walking">Google Maps</a>` : ''}
+      </div>
+      <div class="actions"><button class="btn stampit" id="mDone">${step.type === 'place' ? 'We\'re here ✓' : 'Done ✓'}</button></div>
+      <p class="fine"><button class="linkish" id="mQuit">Stop this quest</button></p>`);
+    $('#mGuide')?.addEventListener('click', () => { closeSheet(); startGuide(target.id); });
+    $('#mDone').addEventListener('click', () => completeStep(id));
+    $('#mQuit').addEventListener('click', () => { s.active = false; persist(); closeSheet(); renderMissions(); toast('Quest paused. Pick it up from Places'); });
+  }
+  function completeStep(id) {
+    const m = missionById[id], s = mstate(id), step = m.steps[s.step];
+    if (step.type === 'place' && !rec(step.place).stamp) { rec(step.place).stamp = new Date().toISOString(); rec(step.place).by = save.who; }
+    s.steps = Math.max(s.steps || 0, s.step + 1);
+    if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+    if (s.step + 1 >= m.steps.length) {
+      s.done = true; s.active = false; s.finishedAt = Date.now(); persist();
+      celebrate({ emoji: m.emoji, short: `${m.title} done!` }); refreshMapIcons(); renderMissions();
+      setTimeout(() => openMission(id), 2600);
+      return;
+    }
+    s.step++; s.walked = 0; s.lastPos = null; s.nearShown = false; persist(); refreshMapIcons(); renderMissions();
+    toast(`✓ ${step.title}: next up, ${m.steps[s.step].title}`);
+    openMission(id);
+  }
+  // guide arrival at a mission place completes that step
+  function missionArrive(placeId) {
+    const m = activeMission(); if (!m) return false;
+    const s = save.m[m.id], step = m.steps[s.step];
+    if (step.type === 'place' && step.place === placeId) { completeStep(m.id); return true; }
+    return false;
+  }
+  function missionMove() {
+    const m = activeMission(), h = here(); if (!m || !h) return;
+    const s = save.m[m.id], step = m.steps[s.step];
+    if (step.type === 'place') {
+      if (dist(h, byId[step.place]) <= step.radius && !st.guide && !s.nearShown) {
+        s.nearShown = true; toast(`${byId[step.place].emoji} You've made it! Tap "We're here" to tick it off`);
+        openMission(m.id);
+      }
+    } else if (step.type === 'walk') {
+      if (s.lastPos && (st.acc == null || st.acc < 60 || save.demo)) {
+        const d = dist(s.lastPos, h);
+        if (d > 3 && d < 150) s.walked = (s.walked || 0) + d;
+      }
+      s.lastPos = { lat: h.lat, lng: h.lng };
+      if (s.walked >= step.metres) { toast('🚶 Walk done!'); completeStep(m.id); }
+      persist(); updateMissionBar();
+    }
+  }
+
   // ---------- views ----------
   $$('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
   function show(v) {
@@ -376,7 +486,7 @@
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     if (v === 'ar') startCam(); else stopCam();
     if (v === 'map') { initMap(); drawRouteOnMap(); }
-    if (v === 'list') renderList();
+    if (v === 'list') { renderList(); renderMissions(); }
     if (v === 'passport') { renderPassport(); st.syncNow && st.syncNow(); }
   }
 
@@ -491,7 +601,7 @@
     $('#stamps').innerHTML = P.map((p) => { const r = rec(p.id); return `<button class="stamp${r.stamp ? ' got' : ''}" data-id="${p.id}"><div><span class="em">${p.emoji}</span><br>${p.short}<span class="pts">${r.stamp ? new Date(r.stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''}${r.quiz ? ' 🧠' : ''}${r.look ? ' 👀' : ''}</span></div></button>`; }).join('');
     $$('#stamps .stamp').forEach((b) => b.addEventListener('click', () => openPlace(b.dataset.id)));
     $('#demo').checked = !!save.demo;
-    const me = { n: save.who, s: P.filter((p) => rec(p.id).stamp).map((p) => p.id), pts: points(), me: true };
+    const me = { n: save.who, s: P.filter((p) => rec(p.id).stamp).map((p) => p.id), pts: points(), me: true, q: Object.keys(save.m || {}).filter((k) => save.m[k].done) };
     // merge live board + link-shared scores; one row per name, newest wins
     const byName = {};
     for (const m of [...Object.values(save.crew), ...Object.values(save.live || {})]) {
@@ -503,7 +613,7 @@
       : st.liveOk === false ? 'Live board unreachable right now; score links still work.'
       : save.crew_id ? `<span class="live-dot"></span>Live crew board${st.lastSync ? ` · updated ${new Date(st.lastSync).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}` : ''}`
       : 'Tap <b>Invite someone</b> to start a live crew board.';
-    $('#crew').innerHTML = all.map((m, i) => `<div class="mate${m.me ? ' me' : ''}"><span class="rank">${i + 1}</span><span><span class="nm">${m.n}${m.me ? ' (you)' : ''}</span><br><span class="em">${m.s.length ? m.s.map((id) => byId[id].emoji).join(' ') : (m.me || m.t) ? 'No stamps yet' : 'Joined — waiting for their score'}</span></span><span class="pts">${m.pts} pts</span></div>`).join('')
+    $('#crew').innerHTML = all.map((m, i) => `<div class="mate${m.me ? ' me' : ''}"><span class="rank">${i + 1}</span><span><span class="nm">${m.n}${m.me ? ' (you)' : ''} ${(m.q || []).map((id) => missionById[id]?.emoji || '').join('')}</span><br><span class="em">${m.s.length ? m.s.map((id) => byId[id].emoji).join(' ') : (m.me || m.t) ? 'No stamps yet' : 'Joined — waiting for their score'}</span></span><span class="pts">${m.pts} pts</span></div>`).join('')
       + (all.length === 1 ? '<p class="fine">Just you so far. Invite the others!</p>' : '');
   }
   $('#rename').addEventListener('click', () => {
@@ -546,7 +656,7 @@
       if (!base || !save.crew_id || !save.who || !localStorage.getItem(STORE + ':seen')) return;
       const s = P.filter((p) => rec(p.id).stamp).map((p) => p.id).join(',');
       try {
-        const r = await fetch(url(`/${save.dev}`), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: save.who, s, pts: points(), t: Date.now() }) });
+        const r = await fetch(url(`/${save.dev}`), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: save.who, s, pts: points(), t: Date.now(), q: Object.keys(save.m || {}).filter((k) => save.m[k].done).join(',') }) });
         st.liveOk = r.ok;
       } catch { st.liveOk = false; }
     }
@@ -561,7 +671,7 @@
         for (const [dev, m] of Object.entries(data)) {
           if (dev === save.dev || !m || typeof m !== 'object') continue;
           const n = clean(m.n); if (!n) continue;
-          live[dev] = { n, s: String(m.s || '').split(',').filter((id) => byId[id]), pts: Math.max(0, Math.min(1000, +m.pts || 0)), t: +m.t || 0, live: true };
+          live[dev] = { n, q: String(m.q || '').split(',').filter((id) => missionById[id]), s: String(m.s || '').split(',').filter((id) => byId[id]), pts: Math.max(0, Math.min(1000, +m.pts || 0)), t: +m.t || 0, live: true };
         }
         save.live = live; st.liveOk = true; st.lastSync = Date.now();
         try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {}

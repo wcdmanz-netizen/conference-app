@@ -125,6 +125,24 @@ a { color: var(--jac); }
 .pin.target .bubble { background: var(--gold); transform: scale(1.15); }
 .route-line { stroke-dasharray: 2 10; }
 
+/* Missions */
+.missions { display: grid; gap: 10px; }
+.mission { text-align: left; border: 0; border-radius: var(--radius); padding: 16px; color: #fff; background: linear-gradient(135deg, #e8452c, #7b5cd6); box-shadow: 0 8px 24px #7b5cd644; }
+.mission h4 { margin: 0 0 4px; font-size: 20px; } .mission p { margin: 0; font-size: 14px; color: #fff; opacity: .92; }
+.mission .prog { margin-top: 10px; height: 8px; border-radius: 4px; background: #ffffff44; overflow: hidden; }
+.mission .prog span { display: block; height: 100%; background: var(--gold); }
+.mission-bar { position: absolute; left: 12px; right: 128px; bottom: 64px; z-index: 5; text-align: left; border: 0; border-radius: 16px; padding: 10px 12px; background: linear-gradient(135deg, #e8452cee, #7b5cd6ee); color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px #0006; }
+.mission-bar small { display: block; font-weight: 500; opacity: .9; }
+#ar.guiding .mission-bar { display: none; }
+.steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.steps li .n { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-weight: 800; font-size: 13px; }
+.steps li.now { border-color: var(--jac); background: var(--jac-soft); } .steps li.now .n { background: var(--jac); color: #fff; }
+.steps li.done { opacity: .7; } .steps li.done .n { background: var(--leaf); color: #fff; }
+.steps li b { display: block; } .steps li small { color: var(--muted); }
+.box.challenge { border-left: 4px solid var(--poin); }
+.walkbar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 8px 0; } .walkbar span { display: block; height: 100%; background: var(--leaf); }
+
 /* Map */
 #map, #leaflet { background: #ddd; }
 #leaflet { position: absolute; inset: 0; }

@@ -191,6 +191,26 @@ window.BRIS = {
       link: 'https://www.google.com/maps/search/Stanley+Restaurant+Howard+Smith+Wharves'
     },
     {
+      id: 'kombi', name: 'Coffee Kombi', short: 'Coffee Kombi', emoji: '🚐',
+      lat: -27.4800, lng: 153.0192, cost: 1, area: 'River Quay, South Bank', mins: 20,
+      tag: 'Coffee from a 1964 Kombi by the river',
+      blurb: `A 1964 Volkswagen Kombi parked under a big fig tree on the Clem Jones Promenade at River Quay, pouring specialty coffee since 2014. It opens at <b>5:30am</b> (weekdays until 11:30am), so it's the earliest good coffee near the apartments. Take it to the river wall and watch the city wake up.`,
+      tips: ['Opens 5:30am', 'Weekdays to 11:30am', 'Riverside perch'],
+      lookFor: 'Find the fig tree it hides under, then find the best perch on the river wall with the skyline straight ahead.',
+      quiz: { q: 'How old is the Coffee Kombi\'s van?', a: ['It\'s a 1964 VW', 'It\'s a 1990s Toyota', 'Brand new replica'], c: 0 },
+      link: 'https://www.visitsouthbank.com.au/places/coffee-kombi'
+    },
+    {
+      id: 'morning-after', name: 'Morning After', short: 'Morning After', emoji: '🍳',
+      lat: -27.4818, lng: 153.0118, cost: 2, area: 'West End', mins: 60,
+      tag: 'Breakfast carbonara, West End',
+      blurb: `A bright, airy West End café on the corner of Vulture and Cambridge Streets, under The Glass Factory, open from <b>7am</b> daily. Famous for its <b>breakfast carbonara</b> (pappardelle, a 63-degree egg, guanciale), plus a Vietnamese-style omelette and fried-chicken eggs benny. Coffee is 5 Senses.`,
+      tips: ['Opens 7am', 'Usually a wait later on', 'Get the carbonara'],
+      lookFor: 'Find the slogan stamped on their green takeaway cups.',
+      quiz: { q: 'What\'s Morning After\'s most famous breakfast?', a: ['Breakfast carbonara', 'Vegemite crumpets', 'Full English'], c: 0 },
+      link: 'https://www.google.com/maps/search/Morning+After+57+Vulture+St+West+End'
+    },
+    {
       id: 'roma-st', name: 'Roma Street Parkland', short: 'Roma St Park', emoji: '🌴',
       lat: -27.4628, lng: 153.0187, cost: 0, area: 'CBD', mins: 45,
       tag: 'Subtropical garden in the city',
@@ -219,6 +239,25 @@ window.BRIS = {
       lookFor: 'Find South Bank from up here, then find the ferris wheel.',
       quiz: { q: 'Mt Coot-tha\'s name is commonly linked to a word for…', a: ['Native bee honey', 'Thunder', 'Eagle'], c: 0 },
       link: 'https://www.brisbane.qld.gov.au/'
+    }
+  ],
+
+  missions: [
+    {
+      id: 'breakfast', title: 'Breakfast Quest', emoji: '🥐', bonus: 30,
+      when: 'Best started 6:15–6:30am (coffee from 5:30, breakfast from 7)',
+      intro: 'Sunrise coffee from a 1964 Kombi on the river, a walk-and-talk through South Brisbane, then West End\'s most famous breakfast. About 2 km on foot, 75 minutes, around $35 each.',
+      steps: [
+        { type: 'place', place: 'kombi', radius: 120, title: 'Find the Kombi',
+          task: 'Follow the guide to the river. Somewhere under a fig tree is a 1964 VW Kombi pouring coffee. Order two, then find a perch on the river wall.',
+          challenge: 'Crew selfie with the Kombi and the skyline in one shot.' },
+        { type: 'walk', metres: 400, title: 'Walk & talk',
+          task: 'Head for West End (the guide knows the way). On the walk, each of you names one thing you want from ASCILITE today, and one thing you\'ll steal for Aoroa.',
+          challenge: 'Spot something purple, a jacaranda or a bougainvillea, before this step ticks over.' },
+        { type: 'place', place: 'morning-after', radius: 220, title: 'Breakfast!',
+          task: 'Corner of Vulture and Cambridge Streets. Get a table, and someone has to order the breakfast carbonara.',
+          challenge: 'Find the slogan stamped on the green takeaway cups, and say it to each other in your best movie-trailer voice.' }
+      ]
     }
   ],
 
