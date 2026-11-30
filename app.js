@@ -74,6 +74,7 @@
     renderFooter();
     const sid = (location.hash.match(/s=([\w-]+)/) || [])[1];
     if (sid && state.byId.has(sid)) openSheet(sid, false);
+    else if (!hashDay && isToday(state.view)) requestAnimationFrame(() => scrollToNow(false));
     setInterval(() => { if (!state.searching && state.view !== 'mine') render(true); }, 60e3);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
@@ -85,6 +86,7 @@
 
     $('#searchBtn').addEventListener('click', openSearch);
     $('#qrBtn').addEventListener('click', openShareApp);
+    $('#nowBtn').addEventListener('click', goToNow);
     $('#searchClose').addEventListener('click', closeSearch);
     let t;
     $('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { state.query = e.target.value; render(); }, 120); });
@@ -139,15 +141,19 @@
       ${themes.length ? `<label class="chip sel"><select id="themeSel" aria-label="Filter by theme"><option value="">All themes</option>${themes.map((t) => `<option ${t === state.theme ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
     </div>`;
     f.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => {
-      state.room = b.dataset.room === 'all' ? 'all' : Number(b.dataset.room); render();
+      state.room = b.dataset.room === 'all' ? 'all' : Number(b.dataset.room);
+      render(); afterFilter();
+      const active = $(`[data-room="${state.room}"]`, $('#filters'));
+      if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
     }));
     const sel = $('#themeSel', f);
-    if (sel) sel.addEventListener('change', () => { state.theme = sel.value; render(); });
+    if (sel) sel.addEventListener('change', () => { state.theme = sel.value; render(); afterFilter(); });
   }
 
   // ---- Main render
   function render(quiet) {
     const main = $('#main');
+    updateNowBtn();
     const y = window.scrollY;
     if (state.searching) { renderFilters([]); main.innerHTML = renderSearch(); return; }
     if (state.view === 'mine') { renderFilters([]); main.innerHTML = renderMine(); bindMine(); return; }
@@ -159,8 +165,49 @@
       if (state.theme && !s.paper && !isPlenary(s)) return false;
       return true;
     });
-    main.innerHTML = renderNow(all) + renderTimeline(shown, state.view);
+    main.innerHTML = renderNow(shown) + renderTimeline(shown, state.view);
     if (quiet) window.scrollTo({ top: y });
+  }
+
+  // After changing a filter: if it's today, land on what's on now/next; otherwise the top of the day.
+  function afterFilter() {
+    if (isToday(state.view) && scrollToNow(false)) return;
+    window.scrollTo({ top: 0 });
+  }
+  const isToday = (dayKey) => dayInfo(dayKey)?.date === brisbaneNow().date;
+  function todayDay() { return state.data.days.find((d) => d.date === brisbaneNow().date); }
+
+  // Scroll so the live (or next) slot sits just under the sticky header. Returns true if it found one.
+  function scrollToNow(smooth = true) {
+    const lives = document.querySelectorAll('#main .slot-head .live');
+    const target = (lives.length ? lives[lives.length - 1] : $('#main .slot-head .next'))?.closest('.slot');
+    if (!target) return false;
+    const head = $('.top').offsetHeight;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - head - 6, behavior: smooth ? 'smooth' : 'auto' });
+    target.classList.remove('flash'); void target.offsetWidth; target.classList.add('flash');
+    return true;
+  }
+
+  function goToNow() {
+    if (state.searching) closeSearch(false);
+    closeSheet();
+    const t = todayDay();
+    if (!t) {
+      const first = state.data.days[0], last = state.data.days[state.data.days.length - 1];
+      toast(brisbaneNow().date < first.date ? 'The conference hasn’t started yet' : 'The conference has finished');
+      return;
+    }
+    if (state.view !== t.key) {
+      state.view = t.key; state.theme = ''; save(VIEW_KEY, state.view);
+      history.replaceState(null, '', `#d=${state.view}`);
+      renderTabs(); render();
+    }
+    if (!scrollToNow()) { toast('Nothing more on today'); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+  }
+
+  function updateNowBtn() {
+    const btn = $('#nowBtn');
+    if (btn) btn.hidden = !todayDay() || state.searching;
   }
 
   function slotStatus(dayKey, start, end) {

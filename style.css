@@ -135,3 +135,13 @@ mark { background: #fff2a8; color: inherit; border-radius: 2px; }
 .qr svg { display: block; width: 100%; height: auto; }
 .qr svg path, .qr svg rect[fill="black"] { fill: #13233a; }
 .qr-url { font-weight: 700; font-size: 15px; margin: 6px 0 0; word-break: break-all; }
+
+/* Right now button */
+.now-btn { position: fixed; z-index: 15; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 18px); display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 18px; background: var(--accent); color: #fff; font-weight: 800; font-size: 15px; box-shadow: 0 6px 20px rgba(226, 88, 62, .4); cursor: pointer; }
+.now-btn:active { transform: scale(.97); }
+.now-btn .pulse { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.8); } 70% { box-shadow: 0 0 0 9px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
+.slot.flash .slot-head time { animation: flash 1.4s ease-out; }
+@keyframes flash { 0%, 40% { color: var(--accent); } 100% { color: inherit; } }
+main { padding-bottom: 90px; }
+.toast { bottom: calc(env(safe-area-inset-bottom) + 80px); }
