@@ -1,0 +1,378 @@
+/* Brisbane Lens — a light, location-based AR explorer.
+   Camera feed + GPS + compass: places float in the direction they really are. */
+(() => {
+  'use strict';
+  const D = window.BRIS;
+  const P = D.places;
+  const byId = Object.fromEntries(P.map((p) => [p.id, p]));
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const STORE = 'brisLens:v1';
+  const NEAR_M = 150;
+  const HFOV = 52, VFOV = 70; // approximate rear-camera field of view, portrait
+
+  // ---------- state ----------
+  let save = load();
+  const st = {
+    pos: null, acc: null, heading: null, pitch: 90, range: 1500, view: 'ar',
+    camStream: null, wantCam: true, map: null, mapMarkers: {}, meMarker: null,
+    costFilter: 'all', manualHeading: 0, nearToasted: new Set(), hasOrientation: false
+  };
+  function load() { try { return JSON.parse(localStorage.getItem(STORE)) || { who: 'David', s: {}, demo: false }; } catch { return { who: 'David', s: {}, demo: false }; } }
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch {} }
+  const rec = (id) => (save.s[id] ||= {});
+  const points = () => Object.values(save.s).reduce((n, r) => n + (r.stamp ? 10 : 0) + (r.quiz ? 5 : 0) + (r.look ? 5 : 0), 0);
+  const stampCount = () => Object.values(save.s).filter((r) => r.stamp).length;
+
+  // ---------- geo maths ----------
+  const R = 6371000, rad = Math.PI / 180, deg = 180 / Math.PI;
+  function dist(a, b) {
+    const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    const y = Math.sin((b.lng - a.lng) * rad) * Math.cos(b.lat * rad);
+    const x = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((b.lng - a.lng) * rad);
+    return (Math.atan2(y, x) * deg + 360) % 360;
+  }
+  const norm180 = (d) => ((d + 540) % 360) - 180;
+  const fmtDist = (m) => (m == null ? '' : m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`);
+  const walkMins = (m) => Math.max(1, Math.round(m / 80));
+  const costLabel = (c) => ['Free', 'Under $5', 'Ticketed'][c];
+  const costCls = (c) => ['free', 'cheap', 'paid'][c];
+  const here = () => (save.demo ? D.home : st.pos);
+  const distTo = (p) => (here() ? dist(here(), p) : null);
+
+  // ---------- welcome ----------
+  $('#who').value = save.who || 'David';
+  $('#start').addEventListener('click', () => begin(true));
+  $('#skipAR').addEventListener('click', () => begin(false));
+  if (localStorage.getItem(STORE)) {
+    $('#start').textContent = `Keep exploring, ${save.who}`;
+  }
+
+  async function begin(withAR) {
+    save.who = $('#who').value; persist();
+    $('#welcome').hidden = true; $('#tabs').hidden = false;
+    st.wantCam = withAR;
+    await askOrientation();
+    startGeo();
+    renderList(); renderPassport();
+    show(withAR ? 'ar' : 'map');
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- sensors ----------
+  async function askOrientation() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { toast('Motion access denied — drag the view to look around'); return; }
+      }
+    } catch { /* not a user gesture or unsupported */ }
+    let gotAbs = false;
+    const smooth = (h) => {
+      if (st.heading == null) { st.heading = h; return; }
+      st.heading = (st.heading + norm180(h - st.heading) * 0.18 + 360) % 360;
+    };
+    window.addEventListener('deviceorientationabsolute', (e) => {
+      if (e.alpha == null) return;
+      gotAbs = true; st.hasOrientation = true;
+      smooth(fromEuler(e.alpha, e.beta, e.gamma));
+      st.pitch = st.pitch + ((e.beta ?? 90) - st.pitch) * 0.2;
+    }, true);
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.webkitCompassHeading != null) { // iOS
+        st.hasOrientation = true;
+        smooth((e.webkitCompassHeading + screenAngle()) % 360);
+        st.pitch = st.pitch + ((e.beta ?? 90) - st.pitch) * 0.2;
+      } else if (!gotAbs && e.absolute && e.alpha != null) {
+        st.hasOrientation = true;
+        smooth(fromEuler(e.alpha, e.beta, e.gamma));
+        st.pitch = st.pitch + ((e.beta ?? 90) - st.pitch) * 0.2;
+      }
+    }, true);
+  }
+  const screenAngle = () => (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  // Compass heading of the direction the back camera points (W3C DeviceOrientation spec method).
+  function fromEuler(alpha, beta, gamma) {
+    const a = alpha * rad, b = beta * rad, g = gamma * rad;
+    const cA = Math.cos(a), sA = Math.sin(a), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+    const rA = -cA * sG - sA * sB * cG, rB = -sA * sG + cA * sB * cG;
+    let h = Math.atan(rA / rB);
+    if (rB < 0) h += Math.PI; else if (rA < 0) h += 2 * Math.PI;
+    return (h * deg + screenAngle()) % 360;
+  }
+
+  function startGeo() {
+    if (!('geolocation' in navigator)) { setStatus('No GPS on this device — try Demo mode in Passport'); return; }
+    navigator.geolocation.watchPosition((p) => {
+      st.pos = { lat: p.coords.latitude, lng: p.coords.longitude }; st.acc = p.coords.accuracy;
+      onMove();
+    }, (err) => {
+      setStatus(err.code === 1 ? 'Location blocked — allow it in settings, or use Demo mode' : 'Still looking for GPS…');
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+
+  function onMove() {
+    const h = here(); if (!h) return;
+    const far = dist(h, D.home) > 60000;
+    if (far && !save.demo) setStatus('You\'re not in Brisbane — turn on Demo mode in Passport to try it');
+    else {
+      const near = nearest();
+      setStatus(near ? `${near.p.short}: ${fmtDist(near.d)}${st.acc && !save.demo ? ` · ±${Math.round(st.acc)} m` : ''}` : 'Ready');
+    }
+    // arrival nudges
+    for (const p of P) {
+      const d = dist(h, p);
+      if (d < NEAR_M && !rec(p.id).stamp && !st.nearToasted.has(p.id) && !save.demo) {
+        st.nearToasted.add(p.id);
+        toast(`${p.emoji} You're at ${p.short}! Tap it to collect the stamp`);
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+      }
+    }
+    if (st.view === 'list') renderList();
+    updateMapMe();
+  }
+  function nearest() {
+    let best = null;
+    for (const p of P) { const d = distTo(p); if (d != null && (!best || d < best.d)) best = { p, d }; }
+    return best;
+  }
+
+  // ---------- camera ----------
+  async function startCam() {
+    if (!st.wantCam || st.camStream) return;
+    if (!navigator.mediaDevices?.getUserMedia) { toast('No camera access here — showing the virtual sky'); return; }
+    try {
+      st.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      const v = $('#cam'); v.srcObject = st.camStream; await v.play().catch(() => {});
+    } catch { toast('Camera unavailable — showing the virtual sky'); st.wantCam = false; }
+  }
+  function stopCam() { if (st.camStream) { st.camStream.getTracks().forEach((t) => t.stop()); st.camStream = null; $('#cam').srcObject = null; } }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if (st.view === 'ar') startCam(); });
+
+  // ---------- AR render ----------
+  const pinsEl = $('#pins');
+  const pinEls = {};
+  for (const p of P) {
+    const b = document.createElement('button');
+    b.className = `pin ${costCls(p.cost)}${p.featured ? ' featured' : ''}`;
+    b.innerHTML = `<span class="bubble"><span class="em">${p.emoji}</span><span><span class="nm">${p.short}</span><span class="ds"></span></span></span><span class="stem"></span>`;
+    b.addEventListener('click', () => openPlace(p.id));
+    b.style.display = 'none';
+    pinsEl.appendChild(b); pinEls[p.id] = b;
+  }
+  const radar = $('#radar');
+  const cone = document.createElement('div'); cone.className = 'cone'; radar.appendChild(cone);
+  const radarDots = {};
+  for (const p of P) { const d = document.createElement('div'); d.className = 'dot'; radar.appendChild(d); radarDots[p.id] = d; }
+
+  // drag-to-look when there's no compass (desktop / denied)
+  let dragX = null;
+  $('#ar').addEventListener('pointerdown', (e) => { if (!st.hasOrientation && !e.target.closest('.pin,.range')) dragX = e.clientX; });
+  window.addEventListener('pointermove', (e) => { if (dragX != null) { st.manualHeading = (st.manualHeading - (e.clientX - dragX) * 0.25 + 360) % 360; dragX = e.clientX; } });
+  window.addEventListener('pointerup', () => { dragX = null; });
+
+  $$('.range button').forEach((b) => b.addEventListener('click', () => {
+    st.range = +b.dataset.r; $$('.range button').forEach((x) => x.classList.toggle('on', x === b));
+    toast(st.range >= 12000 ? 'Showing everything' : `Showing places within ${fmtDist(st.range)}`);
+  }));
+
+  function loop() {
+    if (st.view === 'ar') drawAR();
+    requestAnimationFrame(loop);
+  }
+  function drawAR() {
+    const W = innerWidth, H = innerHeight - 64;
+    const heading = st.hasOrientation && st.heading != null ? st.heading : st.manualHeading;
+    const pitch = st.hasOrientation ? st.pitch : 90;
+    $('#headingTxt').textContent = `${Math.round(heading)}° ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8]}`;
+    const pxH = W / HFOV, pxV = H / VFOV;
+    const horizonY = H / 2 + (pitch - 90) * pxV;
+    $('#horizon').style.top = `${horizonY}px`;
+    const h = here();
+    let left = 0, right = 0;
+    const vis = [];
+    for (const p of P) {
+      const el = pinEls[p.id], dot = radarDots[p.id];
+      if (!h) { el.style.display = 'none'; dot.style.display = 'none'; continue; }
+      const d = dist(h, p), br = bearing(h, p), diff = norm180(br - heading);
+      // radar (up = the way you're facing)
+      const rr = Math.min(1, d / st.range) * 48;
+      dot.style.display = d <= st.range ? '' : 'none';
+      dot.style.left = `${52 + Math.sin(diff * rad) * rr}px`; dot.style.top = `${52 - Math.cos(diff * rad) * rr}px`;
+      dot.classList.toggle('done', !!rec(p.id).stamp);
+      if (d > st.range) { el.style.display = 'none'; continue; }
+      if (Math.abs(diff) > HFOV / 2 + 6) { el.style.display = 'none'; diff < 0 ? left++ : right++; continue; }
+      vis.push({ p, d, x: Math.min(W - 78, Math.max(78, W / 2 + diff * pxH)) });
+    }
+    // stack overlapping labels into lanes; nearer places sit lower and larger
+    vis.sort((a, b) => a.d - b.d);
+    const lanes = [];
+    for (const v of vis) {
+      let lane = 0;
+      while ((lanes[lane] || []).some((x) => Math.abs(x - v.x) < 130)) lane++;
+      (lanes[lane] ||= []).push(v.x);
+      const scale = Math.max(0.72, Math.min(1.1, 1.15 - Math.log10(Math.max(v.d, 50)) * 0.12));
+      const y = horizonY - 70 - lane * 62 + Math.min(40, 60 / Math.log10(Math.max(v.d, 20)));
+      const el = v.p && pinEls[v.p.id];
+      el.style.display = '';
+      el.style.zIndex = String(1000 - Math.round(v.d / 10));
+      el.style.transform = `translate(${v.x}px, ${y}px) translate(-50%, -100%) scale(${scale})`;
+      el.classList.toggle('done', !!rec(v.p.id).stamp);
+      el.classList.toggle('near', v.d < NEAR_M && !rec(v.p.id).stamp);
+      el.querySelector('.ds').textContent = `${fmtDist(v.d)} · ${costLabel(v.p.cost)}`;
+    }
+    $('#edgeL').textContent = left ? `‹ ${left}` : '';
+    $('#edgeR').textContent = right ? `${right} ›` : '';
+  }
+  function setStatus(t) { $('#status').textContent = t; }
+
+  // ---------- views ----------
+  $$('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+  function show(v) {
+    st.view = v;
+    $$('.view').forEach((x) => { x.hidden = x.id !== v; });
+    $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    if (v === 'ar') startCam(); else stopCam();
+    if (v === 'map') initMap();
+    if (v === 'list') renderList();
+    if (v === 'passport') renderPassport();
+  }
+
+  // ---------- map ----------
+  function initMap() {
+    if (st.map) { setTimeout(() => st.map.invalidateSize(), 50); return; }
+    if (!window.L) { $('#leaflet').innerHTML = '<p style="padding:20px">Map needs an internet connection.</p>'; return; }
+    st.map = L.map('leaflet', { zoomControl: false }).setView([-27.4725, 153.0235], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(st.map);
+    for (const p of P) {
+      const icon = L.divIcon({ className: '', html: `<div class="mk${rec(p.id).stamp ? ' done' : ''}">${p.emoji}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+      const m = L.marker([p.lat, p.lng], { icon, title: p.name }).addTo(st.map).on('click', () => openPlace(p.id));
+      st.mapMarkers[p.id] = m;
+    }
+    updateMapMe();
+  }
+  function refreshMapIcons() {
+    if (!st.map) return;
+    for (const p of P) st.mapMarkers[p.id].setIcon(L.divIcon({ className: '', html: `<div class="mk${rec(p.id).stamp ? ' done' : ''}">${p.emoji}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }));
+  }
+  function updateMapMe() {
+    if (!st.map || !here()) return;
+    const ll = [here().lat, here().lng];
+    if (!st.meMarker) st.meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(st.map);
+    else st.meMarker.setLatLng(ll);
+  }
+
+  // ---------- list ----------
+  $('#country').innerHTML = `<h3>${D.country.title}</h3>${D.country.body}`;
+  $$('#costChips button').forEach((b) => b.addEventListener('click', () => {
+    st.costFilter = b.dataset.c; $$('#costChips button').forEach((x) => x.classList.toggle('on', x === b)); renderList();
+  }));
+  $('#routes').innerHTML = D.routes.map((r, i) => `<button class="route" data-i="${i}"><h4>${r.name}</h4><p>${r.desc}</p><div class="stops">${r.stops.map((s) => `${byId[s].emoji} ${byId[s].short}`).join(' → ')}</div></button>`).join('');
+  $$('.route').forEach((b) => b.addEventListener('click', () => openRoute(D.routes[+b.dataset.i])));
+
+  function renderList() {
+    const items = P.filter((p) => st.costFilter === 'all' || String(p.cost) === st.costFilter)
+      .map((p) => ({ p, d: distTo(p) }))
+      .sort((a, b) => (!!b.p.featured - !!a.p.featured) || ((a.d ?? 0) - (b.d ?? 0)));
+    $('#cards').innerHTML = items.map(({ p, d }) => `
+      <button class="card${rec(p.id).stamp ? ' done' : ''}" data-id="${p.id}">
+        <span class="em">${p.emoji}</span>
+        <span><span class="t">${p.name}</span><span class="s">${p.tag}</span></span>
+        <span class="meta"><span class="cost c${p.cost}">${costLabel(p.cost)}</span><br>${d != null ? `${fmtDist(d)} · ${walkMins(d)} min` : p.area}</span>
+      </button>`).join('');
+    $$('#cards .card').forEach((c) => c.addEventListener('click', () => openPlace(c.dataset.id)));
+  }
+
+  // ---------- place sheet ----------
+  function openPlace(id) {
+    const p = byId[id], r = rec(id), d = distTo(p);
+    const canStamp = save.demo || (d != null && d < NEAR_M);
+    const dir = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking`;
+    openSheet(`
+      <h2>${p.emoji} ${p.name}</h2>
+      <p class="tag">${p.tag}</p>
+      <div class="row"><span class="cost c${p.cost}">${costLabel(p.cost)}</span><span>${p.area}</span>${d != null ? `<span>· ${fmtDist(d)} (${walkMins(d)} min walk)</span>` : ''}<span>· allow ~${p.mins} min</span></div>
+      <p>${p.blurb}</p>
+      <ul class="tips">${p.tips.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <div class="box look"><h3>👀 Look for</h3><p style="margin:0">${p.lookFor}</p>
+        <div class="actions"><button class="btn" id="lookDone" ${r.look ? 'disabled' : ''}>${r.look ? '✓ Found it (+5)' : 'Found it! (+5)'}</button></div></div>
+      <div class="box quiz"><h3>🧠 Quick quiz</h3><p style="margin:0">${p.quiz.q}</p>
+        <div class="opts">${p.quiz.a.map((a, i) => `<button data-i="${i}" class="${r.quizAns != null ? (i === p.quiz.c ? 'right' : i === r.quizAns ? 'wrong' : '') : ''}" ${r.quizAns != null ? 'disabled' : ''}>${a}</button>`).join('')}</div></div>
+      <div class="actions">
+        <button class="btn stampit" id="stampIt" ${r.stamp || !canStamp ? 'disabled' : ''}>${r.stamp ? '✓ Stamped' : canStamp ? 'Collect stamp (+10)' : `Stamp unlocks within ${NEAR_M} m`}</button>
+      </div>
+      <div class="actions">
+        <a class="btn go" href="${dir}" target="_blank" rel="noopener">Walk there</a>
+        <a class="btn" href="${p.link}" target="_blank" rel="noopener">More</a>
+      </div>`);
+    $('#lookDone').addEventListener('click', () => { rec(id).look = true; persist(); toast('+5 — nice eyes'); openPlace(id); });
+    $$('.quiz .opts button').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.i; const ok = i === p.quiz.c;
+      rec(id).quizAns = i; rec(id).quiz = ok; persist();
+      toast(ok ? '+5 — correct!' : `Not quite — it's "${p.quiz.a[p.quiz.c]}"`);
+      openPlace(id);
+    }));
+    $('#stampIt').addEventListener('click', () => {
+      rec(id).stamp = new Date().toISOString(); rec(id).by = save.who; persist();
+      celebrate(p); refreshMapIcons(); openPlace(id);
+    });
+  }
+  function openRoute(r) {
+    openSheet(`<h2>🗺️ ${r.name}</h2><p>${r.desc}</p>
+      <div class="cards">${r.stops.map((s, i) => { const p = byId[s]; return `<button class="card${rec(s).stamp ? ' done' : ''}" data-id="${s}"><span class="em">${i + 1}</span><span><span class="t">${p.emoji} ${p.name}</span><span class="s">${costLabel(p.cost)} · ~${p.mins} min</span></span></button>`; }).join('')}</div>
+      <div class="actions"><a class="btn go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${byId[r.stops.at(-1)].lat},${byId[r.stops.at(-1)].lng}&waypoints=${r.stops.slice(0, -1).map((s) => `${byId[s].lat},${byId[s].lng}`).join('|')}">Open walking route</a></div>`);
+    $$('#sheet .card').forEach((c) => c.addEventListener('click', () => openPlace(c.dataset.id)));
+  }
+  function openSheet(html) {
+    const s = $('#sheet');
+    s.innerHTML = `<div class="grab"></div><button class="close" aria-label="Close">×</button>${html}`;
+    s.hidden = false; $('#backdrop').hidden = false; s.scrollTop = 0;
+    $('.close', s).addEventListener('click', closeSheet);
+  }
+  function closeSheet() { $('#sheet').hidden = true; $('#backdrop').hidden = true; if (st.view === 'list') renderList(); if (st.view === 'passport') renderPassport(); }
+  $('#backdrop').addEventListener('click', closeSheet);
+
+  function celebrate(p) {
+    const c = document.createElement('div'); c.className = 'celebrate';
+    c.innerHTML = `<div class="big-stamp"><div><span class="em">${p.emoji}</span>${p.short}<br><small>${new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })} · ${save.who}</small></div></div>`;
+    document.body.appendChild(c); setTimeout(() => c.remove(), 3400);
+    if (navigator.vibrate) navigator.vibrate(120);
+    if (stampCount() === P.length) setTimeout(() => toast('🏆 Every stamp in Brisbane. Legend.'), 1800);
+  }
+
+  // ---------- passport ----------
+  function renderPassport() {
+    $('#ppTitle').textContent = `${save.who}'s passport`;
+    $('#ppScore').textContent = `${stampCount()} of ${P.length} stamps · ${points()} points`;
+    $('#stamps').innerHTML = P.map((p) => { const r = rec(p.id); return `<button class="stamp${r.stamp ? ' got' : ''}" data-id="${p.id}"><div><span class="em">${p.emoji}</span><br>${p.short}<span class="pts">${r.stamp ? new Date(r.stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''}${r.quiz ? ' 🧠' : ''}${r.look ? ' 👀' : ''}</span></div></button>`; }).join('');
+    $$('#stamps .stamp').forEach((b) => b.addEventListener('click', () => openPlace(b.dataset.id)));
+    $('#demo').checked = !!save.demo;
+  }
+  $('#demo').addEventListener('change', (e) => { save.demo = e.target.checked; persist(); toast(save.demo ? 'Demo: you\'re standing at Rydges South Bank' : 'Using your real location'); onMove(); });
+  $('#reset').addEventListener('click', () => { if (confirm('Clear all your stamps on this phone?')) { save.s = {}; persist(); renderPassport(); refreshMapIcons(); } });
+  $('#shareProgress').addEventListener('click', async () => {
+    const got = P.filter((p) => rec(p.id).stamp).map((p) => `${p.emoji} ${p.short}`);
+    const text = `${save.who}'s Brisbane Lens: ${got.length}/${P.length} stamps, ${points()} points.${got.length ? `\n${got.join('  ')}` : ''}\nBeat that → ${appUrl()}`;
+    try { if (navigator.share) await navigator.share({ title: 'Brisbane Lens', text }); else { await navigator.clipboard.writeText(text); toast('Copied — paste it to the crew'); } } catch {}
+  });
+  $('#shareApp').addEventListener('click', () => {
+    let svg = '';
+    try { const q = qrcode(0, 'M'); q.addData(appUrl()); q.make(); svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
+    openSheet(`<div class="share-app"><h2>Share Brisbane Lens</h2><p>Have Simon or Alice scan this with their camera.</p>${svg}<p style="word-break:break-all"><a href="${appUrl()}">${appUrl()}</a></p></div>`);
+  });
+  function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+
+  // ---------- toast ----------
+  let tt;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2800); }
+
+  // ---------- offline ----------
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+
+  // test hook
+  window.__lens = { st, save, P, fromEuler, bearing, dist };
+})();

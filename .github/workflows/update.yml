@@ -43,6 +43,8 @@ jobs:
           mkdir -p _site
           cp -r index.html app.js style.css sw.js manifest.webmanifest icon.svg data vendor _site/
           sed -i "s/__BUILD__/${GITHUB_SHA::7}-$(date +%s)/" _site/sw.js
+          cp -r brisbane _site/
+          sed -i "s/__BUILD__/${GITHUB_SHA::7}-$(date +%s)/" _site/brisbane/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

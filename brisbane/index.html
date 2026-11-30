@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Brisbane Lens</title>
+  <meta name="description" content="A small augmented-reality explorer for Brisbane: point your phone, find free things to do, and collect stamps.">
+  <meta name="theme-color" content="#1d1537">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Welcome / permissions -->
+  <section id="welcome" class="welcome">
+    <div class="welcome-inner">
+      <div class="logo" aria-hidden="true">◎</div>
+      <h1>Brisbane <span>Lens</span></h1>
+      <p class="lede">Point your phone at the city. Find free and cheap things nearby, learn what you're looking at, and collect stamps along the way.</p>
+      <label class="who">Who's exploring?
+        <select id="who">
+          <option>David</option><option>Alice</option><option>Simon</option><option>Someone else</option>
+        </select>
+      </label>
+      <button id="start" class="btn primary big">Start exploring</button>
+      <p class="fine">Needs camera, location and motion access. Nothing leaves your phone: stamps are saved on this device only.</p>
+      <button id="skipAR" class="btn ghost">No camera — just show the map</button>
+    </div>
+  </section>
+
+  <!-- AR view -->
+  <section id="ar" class="view" hidden>
+    <video id="cam" playsinline muted autoplay></video>
+    <div class="sky" id="sky"></div>
+    <div id="horizon" class="horizon"></div>
+    <div id="pins" class="pins"></div>
+    <div class="edge left" id="edgeL"></div>
+    <div class="edge right" id="edgeR"></div>
+    <div class="hud-top">
+      <div class="compass" id="compass"><span id="headingTxt">—</span></div>
+      <div class="status" id="status">Finding you…</div>
+    </div>
+    <div class="radar" id="radar" aria-hidden="true"><div class="sweep"></div><div class="me"></div></div>
+    <div class="range">
+      <button data-r="600">600 m</button><button data-r="1500" class="on">1.5 km</button><button data-r="4000">4 km</button><button data-r="12000">All</button>
+    </div>
+  </section>
+
+  <!-- Map view -->
+  <section id="map" class="view" hidden><div id="leaflet"></div></section>
+
+  <!-- List / routes -->
+  <section id="list" class="view scroll" hidden>
+    <header class="sec-head">
+      <h2>Places</h2>
+      <div class="chips" id="costChips">
+        <button data-c="all" class="on">All</button><button data-c="0">Free</button><button data-c="1">Under $5</button><button data-c="2">Ticketed</button>
+      </div>
+    </header>
+    <div id="country" class="country"></div>
+    <h3 class="sub">Ready-made routes</h3>
+    <div id="routes" class="routes"></div>
+    <h3 class="sub">Everything, nearest first</h3>
+    <div id="cards" class="cards"></div>
+  </section>
+
+  <!-- Passport -->
+  <section id="passport" class="view scroll" hidden>
+    <header class="sec-head"><h2 id="ppTitle">Passport</h2><p id="ppScore" class="score"></p></header>
+    <div id="stamps" class="stamps"></div>
+    <div class="pp-actions">
+      <button class="btn" id="shareProgress">Share my progress</button>
+      <button class="btn" id="shareApp">Share app (QR)</button>
+    </div>
+    <p class="fine">Stamps unlock when you're within about 150 m of a place. The quiz and the challenge can be done from anywhere.</p>
+    <p class="fine"><label><input type="checkbox" id="demo"> Demo mode (pretend I'm at the conference hotel)</label></p>
+    <p class="fine"><button class="linkish" id="reset">Reset my stamps</button></p>
+  </section>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button data-v="ar" class="on"><span>◎</span>Lens</button>
+    <button data-v="map"><span>⌖</span>Map</button>
+    <button data-v="list"><span>☰</span>Places</button>
+    <button data-v="passport"><span>✦</span>Passport</button>
+  </nav>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../vendor/qrcode.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="places.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

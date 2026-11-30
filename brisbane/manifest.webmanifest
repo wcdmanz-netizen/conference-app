@@ -1,0 +1,10 @@
+{
+  "name": "Brisbane Lens",
+  "short_name": "Bris Lens",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1d1537",
+  "theme_color": "#1d1537",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
