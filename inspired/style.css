@@ -169,3 +169,6 @@ label.lbl { font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .steps { padding-left: 22px; margin: 10px 0 14px; }
 .steps li { margin: 0 0 12px; font-size: 15.5px; line-height: 1.45; }
 .glyph { width: 22px; height: 22px; vertical-align: -5px; color: #0a84ff; }
+.top-btns { display: flex; gap: 8px; align-items: center; }
+.pill-btn { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px 0 9px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; cursor: pointer; }
+.pill-btn svg { width: 18px; height: 18px; }

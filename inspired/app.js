@@ -53,6 +53,9 @@
   function init() {
     document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
     $('#qrBtn').addEventListener('click', shareApp);
+    $('#installBtn').addEventListener('click', doInstall);
+    $('#installBtn').hidden = !canOfferInstall();
+    matchMedia('(display-mode: standalone)').addEventListener?.('change', refreshInstallUI);
     $('#nowBtn').addEventListener('click', goNow);
     $('#backdrop').addEventListener('click', closeSheet);
     $('#arClose').addEventListener('click', closeAR);
@@ -494,8 +497,11 @@
   let deferredPrompt = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; refreshInstallUI(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; save(K.inst, true); toast('Installed — find inspirED on your home screen'); refreshInstallUI(); });
-  const canOfferInstall = () => !isStandalone() && (isIOS || isAndroid || deferredPrompt);
-  function refreshInstallUI() { if (st.view === 'programme') renderProgramme(true); }
+  const canOfferInstall = () => !isStandalone();
+  function refreshInstallUI() {
+    const b = $('#installBtn'); if (b) b.hidden = !canOfferInstall();
+    if (st.view === 'programme') renderProgramme(true);
+  }
 
   function installBanner() {
     if (!canOfferInstall() || load(K.inst, false)) return '';
@@ -542,7 +548,7 @@
       ];
     } else {
       steps = [
-        'Tap the browser menu <b>⋮</b> (top right in Chrome, bottom in Samsung Internet).',
+        `Tap the browser menu <b>⋮</b> (top right in Chrome, bottom in Samsung Internet${isAndroid ? '' : '; on a computer, look for the install icon at the right of the address bar'}).`,
         'Tap <b>Install app</b> or <b>Add to Home screen</b>.',
         'Tap <b>Install</b> / <b>Add</b> to confirm.',
       ];
