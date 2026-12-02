@@ -87,7 +87,7 @@
     const t = e.target.closest('[data-star],[data-open],[data-person],[data-connect],[data-go],[data-dest]');
     if (!t) return;
     if (t.dataset.star) { e.stopPropagation(); toggleStar(t.dataset.star); return; }
-    if (t.dataset.connect) { e.stopPropagation(); connect(t.dataset.connect); return; }
+    if (t.dataset.connect) { e.stopPropagation(); connect(t.dataset.connect); return; } // the <a> itself opens LinkedIn
     if (t.dataset.go) { e.stopPropagation(); closeSheet(); goTo(t.dataset.go); return; }
     if (t.dataset.dest) { setDest(t.dataset.dest); return; }
     if (t.dataset.person) { openPerson(t.dataset.person); return; }
@@ -209,7 +209,7 @@
     return `<div class="person">
       <div class="avatar" aria-hidden="true">${esc(initials(p.name))}</div>
       <div class="who" data-person="${pid}"><b>${esc(p.name)}</b><span>${esc([p.role, p.org].filter(Boolean).join(', '))}</span></div>
-      <button class="li-btn ${done ? 'done' : ''}" data-connect="${pid}" aria-label="Connect with ${esc(plainName(p.name))} on LinkedIn">${liIcon}${done ? 'Again' : 'Connect'}</button>
+      <a class="li-btn ${done ? 'done' : ''}" href="${esc(liUrl(pid))}" target="_blank" rel="noopener" data-connect="${pid}" aria-label="Open ${esc(plainName(p.name))}'s LinkedIn profile">${liIcon}${done ? 'Opened' : 'Connect'}</a>
     </div>`;
   }
 
@@ -224,17 +224,16 @@
     return note; // LinkedIn invite notes are capped at 200 characters
   }
 
-  async function connect(pid) {
+  const liUrl = (pid) => { const p = D.people[pid]; return p.li ? `https://www.linkedin.com/in/${p.li}/` : `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(plainName(p.name))}`; };
+  function connect(pid) {
     const p = D.people[pid];
-    const url = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(plainName(p.name))}`;
-    const note = inviteNote(pid);
-    let copied = false;
-    try { await navigator.clipboard.writeText(note); copied = true; } catch {}
-    window.open(url, '_blank', 'noopener');
+    try { navigator.clipboard.writeText(inviteNote(pid)).catch(() => {}); } catch {}
     st.met.add(pid); save(K.met, [...st.met]);
-    toast(copied ? 'Invite note copied — on their profile tap Connect → Add a note → paste' : 'Opening LinkedIn…');
-    if (st.view === 'people') renderPeople(true);
-    if (!$('#sheet').hidden) { const id = $('#sheet').dataset.id; if (id && id.startsWith('p:')) openPerson(id.slice(2)); else if (id) openSession(id); }
+    toast(p.li ? `Opening ${plainName(p.name).split(' ')[0]}’s profile — tap Connect` : 'Opening a LinkedIn search…');
+    setTimeout(() => {
+      if (st.view === 'people') renderPeople(true);
+      if (!$('#sheet').hidden) { const id = $('#sheet').dataset.id; if (id && id.startsWith('p:')) openPerson(id.slice(2)); else if (id && id !== 'me' && id !== 'share') openSession(id); }
+    }, 400);
   }
 
   function openPerson(pid) {
@@ -244,8 +243,8 @@
       <h2 id="sheetTitle">${esc(p.name)}</h2>
       <p class="when">${esc([p.role, p.org].filter(Boolean).join(', '))}</p>
       ${p.bio ? `<p class="abs">${esc(p.bio)}</p>` : ''}
-      <div class="actions"><button class="btn li" data-connect="${pid}">${liIcon} Connect on LinkedIn</button></div>
-      <p class="small">Opens a LinkedIn search for ${esc(plainName(p.name))} and copies a short invite note you can paste in.</p>
+      <div class="actions"><a class="btn li" href="${esc(liUrl(pid))}" target="_blank" rel="noopener" data-connect="${pid}">${liIcon} ${p.li ? 'Open LinkedIn profile' : 'Find on LinkedIn'}</a></div>
+      <p class="small">${p.li ? `Opens ${esc(plainName(p.name).split(' ')[0])}’s profile in LinkedIn — just tap Connect there.` : `We couldn’t find a confirmed profile, so this opens a LinkedIn search.`} A short invite note is copied too, if you want to add one.</p>
       <h3>At inspirED</h3>
       ${po ? `<div class="poster"><b>${esc(po.title)}</b><span>Use-case fair · 11:30 · Room 400, Z Block L4</span></div>` : ''}
       ${ss.filter((s) => !s.posters).map(card).join('')}`;

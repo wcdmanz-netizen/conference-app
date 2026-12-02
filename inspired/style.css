@@ -140,7 +140,7 @@ main { max-width: 860px; margin: 0 auto; padding: 4px 12px calc(var(--tabbar) + 
 .sheet .when { color: var(--ink-2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sheet .abs { color: var(--ink-2); }
 .sheet .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-.sheet h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 4px; }
+.sheet > h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 4px; }
 .poster { border-top: 1px solid var(--line); padding: 10px 0; }
 .poster b { display: block; font-size: 14.5px; }
 .poster span { font-size: 13px; color: var(--muted); }
@@ -157,3 +157,4 @@ label.lbl { font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .foot { color: var(--muted); font-size: 12px; margin: 26px 4px 0; }
 #map { position: relative; z-index: 0; } /* keep Leaflet's panes below the header, tab bar and camera view */
 .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.li-btn { text-decoration: none; }
