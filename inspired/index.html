@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>inspirED ANZ 2026 · Programme</title>
+  <meta name="description" content="Unofficial programme, people and wayfinding app for inspirED ANZ 2026 at QUT Gardens Point, Brisbane.">
+  <meta name="theme-color" content="#123c3f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div>
+        <h1>inspir<span>ED</span> <small>ANZ 2026</small></h1>
+        <p class="where">Thu 3 Dec · QUT Gardens Point, Brisbane</p>
+      </div>
+      <button class="icon-btn" id="qrBtn" aria-label="Share this app (QR code)">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zM13 13h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2zm-6 2h2v2h-2zm4 0h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="v-programme" class="view"></section>
+    <section id="v-people" class="view" hidden></section>
+    <section id="v-way" class="view" hidden>
+      <div id="map" aria-label="Campus map"></div>
+      <div class="way-panel" id="wayPanel"></div>
+    </section>
+  </main>
+
+  <button class="now-btn" id="nowBtn" hidden aria-label="Jump to what's on right now"><span class="pulse" aria-hidden="true"></span>Right now</button>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button data-view="programme" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Programme</button>
+    <button data-view="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>People</button>
+    <button data-view="way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19 21l-7-4-7 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>Find my way</button>
+  </nav>
+
+  <!-- AR wayfinding overlay -->
+  <section class="ar" id="ar" hidden aria-label="Camera wayfinding">
+    <video id="cam" playsinline muted autoplay></video>
+    <div class="ar-shade"></div>
+    <div class="ar-label" id="arLabel"></div>
+    <div class="ar-arrow-wrap"><svg id="arArrow" class="ar-arrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 86 80 50 64 14 80z"/></svg></div>
+    <div class="ar-info" id="arInfo"></div>
+    <button class="ar-close" id="arClose" aria-label="Close camera view">×</button>
+  </section>
+
+  <div class="sheet-backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden></section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
