@@ -1,7 +1,7 @@
 // inspirED app: offline shell (cache-first). Map tiles are cached as you view them.
 const VERSION = '__BUILD__';
 const CACHE = `inspired26-${VERSION}`;
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'vendor/qrcode.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css'];
+const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png', 'vendor/qrcode.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('inspired26-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

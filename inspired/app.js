@@ -3,7 +3,7 @@
   'use strict';
   const D = window.INSPIRED;
   const TZ = 10; // Brisbane, UTC+10, no DST
-  const K = { star: 'insp26:starred', met: 'insp26:met', me: 'insp26:me', view: 'insp26:view' };
+  const K = { star: 'insp26:starred', met: 'insp26:met', me: 'insp26:me', view: 'insp26:view', inst: 'insp26:installDismissed' };
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -66,7 +66,7 @@
     if (m && D.places[m[1]]) { st.dest = m[1]; st.view = 'way'; }
     if (/people/.test(h)) st.view = 'people';
     show(st.view, true);
-    if (st.view === 'programme' && isToday()) requestAnimationFrame(() => scrollToNow(false));
+    if (st.view === 'programme' && isToday() && !$('#v-programme .install')) requestAnimationFrame(() => scrollToNow(false));
     setInterval(() => { if (st.view === 'programme') renderProgramme(true); }, 60e3);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
@@ -133,7 +133,7 @@
       if (!slot || slot.start !== s.start) { slot = { start: s.start, end: s.end, items: [] }; slots.push(slot); }
       slot.items.push(s);
     }
-    let html = '';
+    let html = installBanner();
     const nx = myNext();
     if (nx) {
       const live = statusOf(nx) === 'live';
@@ -155,6 +155,7 @@
     }
     html += `<p class="foot">Unofficial app built from the printed inspirED ANZ 2026 programme. Map data © OpenStreetMap contributors.</p>`;
     $('#v-programme').innerHTML = html;
+    bindInstallBanner();
     if (quiet) window.scrollTo({ top: y });
   }
 
@@ -481,6 +482,78 @@
       : `<b>${esc(turn)}</b><p>${esc(/^\d/.test(t.p.room) ? placeLine(t.p) : `${t.p.name} · ${placeLine(t.p)}`)} · ${esc(fmtDist(d))}${st.acc > 30 ? ` · GPS ±${Math.round(st.acc)} m` : ''}</p>`;
   }
 
+
+  // ---------- add to home screen ----------
+  const ua = navigator.userAgent;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  // In-app browsers (LinkedIn, Teams, Gmail, Facebook…) can't add to the home screen
+  const inAppBrowser = /FBAN|FBAV|Instagram|LinkedInApp|Line\/|Twitter|MicroMessenger|GSA\/|Teams|Outlook|; wv\)/i.test(ua);
+  const iosOtherBrowser = isIOS && /CriOS|FxiOS|EdgiOS/.test(ua);
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; refreshInstallUI(); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; save(K.inst, true); toast('Installed — find inspirED on your home screen'); refreshInstallUI(); });
+  const canOfferInstall = () => !isStandalone() && (isIOS || isAndroid || deferredPrompt);
+  function refreshInstallUI() { if (st.view === 'programme') renderProgramme(true); }
+
+  function installBanner() {
+    if (!canOfferInstall() || load(K.inst, false)) return '';
+    const one = !!deferredPrompt;
+    return `<section class="install" aria-label="Add to home screen">
+      <img src="apple-touch-icon.png" alt="" width="44" height="44">
+      <div><b>Add inspirED to your home screen</b><span>Opens full screen, like an app — and works on patchy Wi-Fi.</span></div>
+      <button class="btn go" id="instGo">${one ? 'Install' : 'Show me'}</button>
+      <button class="inst-x" id="instX" aria-label="Not now">×</button>
+    </section>`;
+  }
+  function bindInstallBanner() {
+    const g = $('#instGo'); if (g) g.addEventListener('click', doInstall);
+    const x = $('#instX'); if (x) x.addEventListener('click', () => { save(K.inst, true); renderProgramme(true); toast('You can still add it from the share button (top right)'); });
+  }
+
+  async function doInstall() {
+    if (isStandalone()) { toast('You’re already using the installed app'); return; }
+    if (deferredPrompt) {
+      const p = deferredPrompt; deferredPrompt = null;
+      p.prompt();
+      try { const r = await p.userChoice; if (r.outcome === 'accepted') save(K.inst, true); } catch {}
+      refreshInstallUI(); return;
+    }
+    installSteps();
+  }
+
+  const shareGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true" class="glyph"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6v10h12V10h-2" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>';
+  const plusGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true" class="glyph"><rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function installSteps() {
+    const url = appUrl();
+    let steps, intro = '';
+    if (inAppBrowser) {
+      intro = `<p class="abs">You’ve opened this inside another app, which can’t add it to your home screen. Open it in ${isIOS ? 'Safari' : 'Chrome'} first:</p>`;
+      steps = [
+        `Tap <b>•••</b> (or the menu) in this app and choose <b>Open in ${isIOS ? 'Safari' : 'browser'}</b> — or copy the link below and paste it into ${isIOS ? 'Safari' : 'Chrome'}.`,
+        'Then come back to this screen and tap <b>Show me</b> again.',
+      ];
+    } else if (isIOS) {
+      steps = [
+        `Tap the <b>Share</b> button ${shareGlyph} in ${iosOtherBrowser ? 'the address bar' : 'Safari’s toolbar'}. <span class="small">Can’t see it? Tap <b>•••</b> first.</span>`,
+        `Scroll down and tap <b>Add to Home Screen</b> ${plusGlyph}`,
+        'Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.',
+      ];
+    } else {
+      steps = [
+        'Tap the browser menu <b>⋮</b> (top right in Chrome, bottom in Samsung Internet).',
+        'Tap <b>Install app</b> or <b>Add to Home screen</b>.',
+        'Tap <b>Install</b> / <b>Add</b> to confirm.',
+      ];
+    }
+    openSheet(`<h2 id="sheetTitle">Add to your home screen</h2>${intro}
+      <ol class="steps">${steps.map((t) => `<li>${t}</li>`).join('')}</ol>
+      ${inAppBrowser ? `<div class="actions"><button class="btn go" id="instCopy">Copy link</button></div>` : ''}
+      <p class="small">inspirED then opens full screen from its own icon, keeps your picked workshops and works on patchy Wi-Fi.</p>`, 'install');
+    const c = $('#instCopy'); if (c) c.addEventListener('click', () => copy(url));
+  }
+
   // ---------- sheet, share, toast ----------
   function openSheet(html, id) {
     const sh = $('#sheet');
@@ -499,7 +572,9 @@
       <p class="hint">Hold this up for someone to scan with their phone camera.</p>
       <div class="qr" role="img" aria-label="QR code linking to ${esc(url)}">${qrSvg(url)}</div>
       <p class="qr-url">${esc(url.replace(/^https?:\/\//, ''))}</p>
-      <div class="actions"><button class="btn go" id="shareLink">Share link</button><button class="btn ghost" id="copyLink">Copy link</button></div></div>`, 'share');
+      <div class="actions"><button class="btn go" id="shareLink">Share link</button><button class="btn ghost" id="copyLink">Copy link</button></div>
+      ${canOfferInstall() ? '<div class="actions"><button class="btn ghost" id="shareInstall">📲 Add to my home screen</button></div>' : ''}</div>`, 'share');
+    const si = $('#shareInstall'); if (si) si.addEventListener('click', doInstall);
     $('#shareLink').addEventListener('click', async () => { if (navigator.share) { try { await navigator.share({ title: 'inspirED ANZ 2026', url }); return; } catch {} } copy(url); });
     $('#copyLink').addEventListener('click', () => copy(url));
     keepAwake();
