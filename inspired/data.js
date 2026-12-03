@@ -4,6 +4,9 @@
 window.INSPIRED = {
   title: 'inspirED ANZ 2026',
   date: '2026-12-03',
+  // Running late? Set minutes (e.g. 15) and every session shifts; the app shows the printed time as "was …".
+  // Set back to 0 to return to the printed programme.
+  delay: { minutes: 15, note: 'The programme is running about 15 minutes behind. Times below are updated.' },
   venue: 'Queensland University of Technology, Gardens Point, Brisbane',
 
   buildings: {

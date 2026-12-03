@@ -10,6 +10,15 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
+  // Apply the running-late shift to every session, keeping the printed times for reference
+  const DELAY = (D.delay && D.delay.minutes) || 0;
+  const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  if (DELAY) D.sessions.forEach((s) => {
+    s.printedStart = s.start; s.printedEnd = s.end;
+    s.start = fmt(mins(s.start) + DELAY); s.end = fmt(mins(s.end) + DELAY);
+  });
+  const was = (s) => (DELAY && s.printedStart ? `<span class="was">was ${s.printedStart}</span>` : '');
+
   const st = {
     view: load(K.view, 'programme'),
     starred: new Set(load(K.star, [])),
@@ -136,7 +145,7 @@
       if (!slot || slot.start !== s.start) { slot = { start: s.start, end: s.end, items: [] }; slots.push(slot); }
       slot.items.push(s);
     }
-    let html = installBanner();
+    let html = (DELAY && !(now().date > D.date) ? `<div class="delay" role="status"><b>⏱ Running ${DELAY} min late</b><span>${esc(D.delay.note)}</span></div>` : '') + installBanner();
     const nx = myNext();
     if (nx) {
       const live = statusOf(nx) === 'live';
@@ -152,7 +161,7 @@
       let badge = live ? '<span class="badge-live">NOW</span>' : '';
       if (!live && !past && !nextMarked && isToday()) { badge = '<span class="badge-next">NEXT</span>'; nextMarked = true; }
       const ws = slot.items.filter((s) => s.type === 'workshop');
-      html += `<section class="slot ${past ? 'past' : ''}"><div class="slot-head"><time>${slot.start}–${slot.end}</time>${ws.length > 1 ? `<span class="what">${ws.length} parallel · choose one</span>` : ''}${badge}</div>
+      html += `<section class="slot ${past ? 'past' : ''}"><div class="slot-head"><time>${slot.start}–${slot.end}</time>${was(slot.items[0])}${ws.length > 1 ? `<span class="what">${ws.length} parallel · choose one</span>` : ''}${badge}</div>
         ${ws.length > 1 && !ws.some((s) => st.starred.has(s.id)) ? '<p class="pick-hint">Tap ☆ to pick your workshop — “Right now” will then guide you to it.</p>' : ''}
         ${slot.items.map(card).join('')}</section>`;
     }
@@ -193,7 +202,7 @@
     const p = placeOf(s);
     const on = st.starred.has(id);
     const people = (s.people || []).filter(() => !s.posters);
-    let body = `<div class="when"><b>${s.start}–${s.end}</b><span class="room">${esc(roomShort(p))}</span><span>${esc(placeLine(p))}</span></div>
+    let body = `<div class="when"><b>${s.start}–${s.end}</b>${DELAY ? `<span class="was">printed ${s.printedStart}–${s.printedEnd}</span>` : ''}<span class="room">${esc(roomShort(p))}</span><span>${esc(placeLine(p))}</span></div>
       <h2 id="sheetTitle">${esc(s.title)}</h2>
       ${s.abs ? `<p class="abs">${esc(s.abs)}</p>` : ''}
       <div class="actions">
@@ -250,7 +259,7 @@
       <div class="actions"><a class="btn li" href="${esc(liUrl(pid))}" target="_blank" rel="noopener" data-connect="${pid}">${liIcon} ${p.li ? 'Open LinkedIn profile' : 'Find on LinkedIn'}</a></div>
       <p class="small">${p.li ? `Opens ${esc(plainName(p.name).split(' ')[0])}’s profile in LinkedIn — just tap Connect there.` : `We couldn’t find a confirmed profile, so this opens a LinkedIn search.`} A short invite note is copied too, if you want to add one.</p>
       <h3>At inspirED</h3>
-      ${po ? `<div class="poster"><b>${esc(po.title)}</b><span>Use-case fair · 11:30 · Room 400, Z Block L4</span></div>` : ''}
+      ${po ? `<div class="poster"><b>${esc(po.title)}</b><span>Use-case fair · ${D.sessions.find((x) => x.id === 'fair').start} · Room 400, Z Block L4</span></div>` : ''}
       ${ss.filter((s) => !s.posters).map(card).join('')}`;
     openSheet(body, 'p:' + pid);
   }

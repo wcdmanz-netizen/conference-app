@@ -172,3 +172,10 @@ label.lbl { font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .top-btns { display: flex; gap: 8px; align-items: center; }
 .pill-btn { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px 0 9px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; cursor: pointer; }
 .pill-btn svg { width: 18px; height: 18px; }
+
+/* Running late */
+.delay { display: grid; gap: 2px; background: #fff4d6; color: #5a3d00; border: 1px solid #f2b632; border-radius: var(--radius); padding: 10px 14px; margin: 10px 0 2px; }
+.delay b { font-size: 15px; }
+.delay span { font-size: 13px; }
+@media (prefers-color-scheme: dark) { .delay { background: #3a2e10; color: #fde7a6; } }
+.was { font-size: 12px; color: var(--muted); text-decoration: line-through; font-weight: 500; }
